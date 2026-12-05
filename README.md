@@ -92,6 +92,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Tests/` | A tiny test harness and the tests for `Planner.lua`, `Professions.lua` and `Sharing.lua` |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
+| `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
 
 ### Set your editor to Lua 5.1
 

@@ -1,0 +1,98 @@
+# CLAUDE.md
+
+Notes for Claude Code (and anyone else) working on IPforEVER. The README explains what the addon does
+and how sharing works in detail; this file holds the rules for changing it.
+
+## What this is
+
+A guild addon for **WoW Forever**: client 1.60.1, `## Interface: 16001`. It's a Classic-style game on the
+modern engine, so its API is a mix of Classic and Retail, with quirks of its own (below). The guild is a
+group of German-speaking colleagues, many of them learning addon development: write code and comments
+that a beginner can follow.
+
+## Layout
+
+Files load in the order `IPforEVER.toc` lists them, and share one table: `local _, ns = ...`.
+
+- **Logic, no game functions:** `Planner.lua`, `Professions.lua`, `Sharing.lua`. Each ends with
+  `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
+- **Game side:** `Data.lua` (saved data, roster, reading the game), `UI.lua` (window, player list,
+  tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `Comm.lua` (addon messages), `Main.lua` (events,
+  minimap button, `/ip` commands).
+- **Tests:** `Tests/Harness.lua`, one `Tests/<Name>Tests.lua` per logic file, `Tests/run.lua` (not in
+  the TOC).
+
+Put new logic in a logic file, not in the game side, so it can be tested. A new logic file needs three
+entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`).
+
+## Workflow
+
+1. **Tests first.** Write or change the test, see it fail, then change the code.
+2. `lua Tests/run.lua` must pass (exit code 0).
+3. `luac -p <file>` on every changed `.lua` file.
+4. No accidental globals. This lists every global the code sets:
+
+   ```bash
+   for f in *.lua; do luac -l -l -p "$f" | grep SETTABUP | grep -oE '_ENV "[A-Za-z_0-9]+"'; done | sort -u
+   ```
+
+   Only `IPforEVERDB` and `SLASH_IPFOREVER1`–`3` should appear. Everything else is `local` or in `ns`.
+5. The user tests in the game: `/reload`, then `/ip test`. **A new file needs a full game restart**;
+   `/reload` doesn't pick it up.
+
+## Lua 5.1
+
+The game runs Lua 5.1; the Mac runs the tests on a newer Lua. Write code that behaves the same in both:
+
+- No `goto`, `//`, bitwise operators (`&`, `|`, `<<`), or `<const>`.
+- `string.format("%d", 1.5)` works in 5.1 but errors in newer Lua: round first.
+- `unpack` is `table.unpack` in newer Lua. Avoid both in logic files. Where values can contain nil,
+  walk them with `select("#", ...)`.
+
+## Forever quirks
+
+Check that a game function exists on Forever before relying on it (look at another addon in
+`Interface/AddOns/` that targets Forever, or ask the user to try it in the game). Retail and Classic
+docs don't always apply.
+
+- **Your name:** `UnitName("player")` gives only the first name ("Halsin"), while the guild roster has
+  "Halsin Pierog". Find yourself with `Planner.OwnName`, which compares `UnitGUID("player")` with the
+  roster's 17th value. Use `ns.OwnPlayerKey()` for your key in `ns.db.players`.
+- **Professions:** the IDs from `GetProfessionInfo` are wrong, so professions are matched by their
+  **English name** (`Professions.ByName`). `GetProfessions` returns nil gaps: walk `select("#", ...)`.
+  Known gap: a game client in another language (German!) has other names, so its own professions
+  aren't recognised. Fix it by learning names, not by guessing translations.
+- **Secret values:** some game values can't be used by addons (in combat, in dungeons). Pass game
+  values through `ns.Plain`, which turns them into nil.
+- **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
+- **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
+  directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
+
+## Saved data
+
+`IPforEVERDB`, in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`, saved at logout or `/reload`.
+
+- Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
+- Renaming the addon folder or the saved variable only works with the game fully closed.
+- `professionsTime` set means "read by the player's own game, shareable"; nil means entered by hand.
+  Hand changes must clear it.
+
+## Sharing
+
+See "How data sharing works" in the README, and keep it up to date when you change sharing.
+
+- Never change what `P` or `R` mean: older versions would misread them. Add a new letter instead.
+- Every message is 255 characters or less.
+- Newest wins (by `GetServerTime`); your own record is never overwritten by a message; hand-entered
+  data is never sent.
+
+## Style
+
+- Comments explain *why*, in plain English, for readers learning Lua and the WoW API.
+- Text in the window is English (the user's client is English).
+- Keep the README in step with changes to features, commands, files, or sharing.
+
+## Git
+
+- Remote: `ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git` (port 2222, not 22). Branch `main`.
+- Stage files by name, not `git add -A`: editor folders and stray files must stay out.
