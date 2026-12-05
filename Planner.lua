@@ -169,6 +169,41 @@ function Planner.MergeRoster(players, roster)
     end
 end
 
+-- True if a roster name belongs to someone with this first name:
+-- "Halsin Pierog" (WoW Forever's surnames), "Halsin-Realm", or just "Halsin".
+local function HasFirstName(rosterName, firstName)
+    if rosterName == firstName then
+        return true
+    end
+    local start = rosterName:sub(1, #firstName + 1)
+    return start == firstName .. " " or start == firstName .. "-"
+end
+
+-- Which name in the roster is you, or nil. The game calls you by your first
+-- name only ("Halsin"), but on WoW Forever the roster has your surname too
+-- ("Halsin Pierog"), and several characters can share a first name. So:
+--   1. by your character's ID (guid), if the roster has IDs;
+--   2. if not, an online member with your first name, level and class.
+--   roster: { { name = "Halsin Pierog", level = 16, class = "DRUID", online = true, guid = "Player-93-0A" }, ... }
+--   me:     { name = "Halsin", level = 16, class = "DRUID", guid = "Player-93-0A" }
+function Planner.OwnName(roster, me)
+    for _, member in ipairs(roster) do
+        if me.guid and member.guid == me.guid then
+            return member.name
+        end
+    end
+    if not me.name then
+        return nil
+    end
+    for _, member in ipairs(roster) do
+        if not member.guid and member.online and HasFirstName(member.name, me.name)
+            and member.level == me.level and member.class == me.class then
+            return member.name
+        end
+    end
+    return nil
+end
+
 -- The names of everyone in the guild, A to Z.
 function Planner.SortedNames(players)
     local names = {}

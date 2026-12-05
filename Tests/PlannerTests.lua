@@ -192,6 +192,45 @@ local function DefineTests(Planner, test, expect)
     end)
 
     ---------------------------------------------------------------------------
+    -- Finding yourself in the roster
+    -- On WoW Forever, characters have a first name and a surname. The roster
+    -- lists "Halsin Pierog", but the game calls you just "Halsin".
+    ---------------------------------------------------------------------------
+
+    local ME = { guid = "Player-93-0A", name = "Halsin", level = 16, class = "DRUID" }
+
+    test("OwnName finds you in the roster by your character's ID", function()
+        local roster = {
+            { name = "Halsin Other", level = 16, class = "DRUID", online = true, guid = "Player-93-0B" },
+            { name = "Halsin Pierog", level = 16, class = "DRUID", online = true, guid = "Player-93-0A" },
+        }
+        expect(Planner.OwnName(roster, ME), "Halsin Pierog")
+    end)
+
+    test("OwnName without IDs: your first name, level and class, online", function()
+        local roster = {
+            { name = "Halsin Bank", level = 5, class = "DRUID", online = true },      -- wrong level
+            { name = "Halsin Alt", level = 16, class = "MAGE", online = true },       -- wrong class
+            { name = "Halsin Gone", level = 16, class = "DRUID", online = false },    -- not online
+            { name = "Halsinator", level = 16, class = "DRUID", online = true },      -- another first name
+            { name = "Halsin Pierog", level = 16, class = "DRUID", online = true },
+        }
+        expect(Planner.OwnName(roster, ME), "Halsin Pierog")
+    end)
+
+    test("OwnName trusts the IDs when there are some", function()
+        local roster = { { name = "Halsin Other", level = 16, class = "DRUID", online = true, guid = "Player-93-0B" } }
+        expect(Planner.OwnName(roster, ME), nil)
+    end)
+
+    test("OwnName also finds names without a surname, or with a realm", function()
+        local me = { name = "Anna", level = 20, class = "PRIEST" }
+        expect(Planner.OwnName({ { name = "Anna", level = 20, class = "PRIEST", online = true } }, me), "Anna")
+        expect(Planner.OwnName({ { name = "Anna-Realm", level = 20, class = "PRIEST", online = true } }, me), "Anna-Realm")
+        expect(Planner.OwnName({}, me), nil)
+    end)
+
+    ---------------------------------------------------------------------------
     -- The dungeon list from the Group Finder
     ---------------------------------------------------------------------------
 

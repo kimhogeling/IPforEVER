@@ -99,7 +99,19 @@ function ns.RequestRoster()
     end
 end
 
--- Copies every guild member's name, class and level into our saved players.
+-- You, the way the game describes you: { name = "Halsin", level = 16, class = "DRUID", guid = "Player-..." }
+local function Me()
+    local _, class = UnitClass("player")   -- the 2nd value is "DRUID", the 1st is "Druid" in your language
+    return {
+        name = Plain(UnitName("player")),
+        level = Plain(UnitLevel("player")),
+        class = Plain(class),
+        guid = UnitGUID and Plain(UnitGUID("player")),
+    }
+end
+
+-- Copies every guild member's name, class and level into our saved players,
+-- and works out which of them is you (see Planner.OwnName).
 function ns.ReadRoster()
     if not IsInGuild() then
         return
@@ -107,34 +119,28 @@ function ns.ReadRoster()
     local roster = {}
     local count = Plain(GetNumGuildMembers()) or 0
     for i = 1, count do
-        -- GetGuildRosterInfo returns many values; we need the 1st, 4th and 11th.
-        local name, _, _, level, _, _, _, _, _, _, class = GetGuildRosterInfo(i)
+        -- GetGuildRosterInfo returns many values: the name is the 1st, level 4th,
+        -- online 9th, class 11th, and the character's ID (guid) 17th.
+        local name, _, _, level, _, _, _, _, online, _, class, _, _, _, _, _, guid = GetGuildRosterInfo(i)
         name, level, class = Plain(name), Plain(level), Plain(class)
         if name and level and class then
-            table.insert(roster, { name = name, level = level, class = class })
+            table.insert(roster, { name = name, level = level, class = class,
+                online = Plain(online), guid = Plain(guid) })
         end
     end
     Planner.MergeRoster(ns.db.players, roster)
+    ns.ownName = Planner.OwnName(roster, Me()) or ns.ownName
 end
 
 ---------------------------------------------------------------------------
 -- Your own professions
 ---------------------------------------------------------------------------
 
--- The name you have in the saved players (the guild roster's name for you),
--- or nil if you're not in the list yet.
+-- The name you have in the saved players (the guild roster's name for you,
+-- like "Halsin Pierog"), or nil until the roster has been read.
 function ns.OwnPlayerKey()
-    local name = Plain(UnitName("player"))
-    if not name then
-        return nil
-    end
-    if ns.db.players[name] then
-        return name
-    end
-    -- Some realms list guild members as "Name-Realm".
-    local realm = GetNormalizedRealmName and Plain(GetNormalizedRealmName())
-    if realm and ns.db.players[name .. "-" .. realm] then
-        return name .. "-" .. realm
+    if ns.ownName and ns.db.players[ns.ownName] then
+        return ns.ownName
     end
     return nil
 end
