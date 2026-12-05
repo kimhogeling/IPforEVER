@@ -9,7 +9,8 @@ It helps us play together: who has time when, which dungeons people still need, 
 ## What it does
 
 The window has a player list on the left (filled from the guild roster) and two tabs.
-It speaks German when your game is set to German, and English otherwise.
+It speaks German when your game is set to German, and English otherwise. The screenshots below show
+the German window.
 
 ### Dungeons
 
@@ -17,7 +18,7 @@ It speaks German when your game is set to German, and English otherwise.
 - Pick **Everyone** to see how many players are free at each time.
 - Click a time to see who is free then, and which dungeons those players need most.
 
-![The Dungeons tab for Everyone: a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
+![The Dungeons tab in German for Everyone (Alle): a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
 
 ### Professions
 
@@ -25,7 +26,7 @@ It speaks German when your game is set to German, and English otherwise.
 - Your own characters fill themselves in from the game whenever you play them.
 - **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
 
-![The Professions tab for Everyone: each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
+![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
 
 ### Sharing professions with the guild
 
