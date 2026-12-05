@@ -12,6 +12,7 @@ local Planner = ns.Planner
 local Professions = ns.Professions
 local Sharing = ns.Sharing
 local UI = ns.UI
+local L = ns.L   -- texts in your game's language (Locale.lua)
 
 -- Sizes and positions, in pixels.
 local ROW_H, RIGHT_X, RIGHT_W, WINDOW_H = UI.ROW_H, UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
@@ -20,14 +21,18 @@ local LIST_Y = TITLE_Y - 20
 local LIST_W = RIGHT_W - 26               -- leaves room for the scroll bar
 local ICON_SIZE = ROW_H - 2
 local NAME_X, NAME_W = 26, 120            -- the profession's name
-local LEVEL_X, LEVEL_W = NAME_X + NAME_W + 6, 90    -- player view: their rank or skill
+local LEVEL_X, LEVEL_W = NAME_X + NAME_W + 6, 70    -- player view: their rank or skill
 local LINK_X = LEVEL_X + LEVEL_W + 6      -- "gathers for ..." / "materials from ..."
 local LINK_W = LIST_W - LINK_X - 4
 local NAMES_TOP = ROW_H - 2               -- Everyone view: where the second line (who has it) starts
 
-local SECTION_TITLES = { craft = "Crafting", gather = "Gathering", secondary = "Secondary skills" }
+local SECTION_TITLES = { craft = L["Crafting"], gather = L["Gathering"], secondary = L["Secondary skills"] }
 
-local page = UI.CreatePage("Professions")
+-- The rank names in your language. Written out one by one, so that
+-- lua Tests/run.lua finds them and checks their translation (Locale.lua).
+local RANK_TEXT = { [75] = L["Apprentice"], [150] = L["Journeyman"], [225] = L["Expert"], [300] = L["Artisan"] }
+
+local page = UI.CreatePage(L["Professions"])
 
 local title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOPLEFT", RIGHT_X, TITLE_Y)
@@ -60,7 +65,15 @@ local function JoinOr(words)
     if #words <= 1 then
         return words[1] or ""
     end
-    return table.concat(words, ", ", 1, #words - 1) .. " or " .. words[#words]
+    return string.format(L["%s or %s"], table.concat(words, ", ", 1, #words - 1), words[#words])
+end
+
+-- "89/150" when the skill came from the game, or else the rank's name, e.g. "Journeyman".
+local function LevelText(entry)
+    if entry and not entry.skill and RANK_TEXT[entry.max] then
+        return RANK_TEXT[entry.max]
+    end
+    return Professions.LevelText(entry)
 end
 
 -- How a profession works with others: "gathers for Alchemy" or "materials from Herbalism".
@@ -68,15 +81,15 @@ local function LinkText(profession)
     local names = {}
     if profession.supplies then
         for _, id in ipairs(profession.supplies) do
-            table.insert(names, Professions.Get(id).name)
+            table.insert(names, ns.ProfessionName(Professions.Get(id)))
         end
-        return "gathers for " .. table.concat(names, ", ")
+        return string.format(L["gathers for %s"], table.concat(names, ", "))
     end
     for _, gatherer in ipairs(Professions.SuppliersOf(profession.id)) do
-        table.insert(names, gatherer.name)
+        table.insert(names, ns.ProfessionName(gatherer))
     end
     if #names > 0 then
-        return "materials from " .. JoinOr(names)
+        return string.format(L["materials from %s"], JoinOr(names))
     end
     return ""
 end
@@ -86,7 +99,7 @@ local function HoldersText(names, id)
     local parts = {}
     for _, name in ipairs(names) do
         local entry = Professions.Of(ns.db.players[name], id)
-        table.insert(parts, UI.PlayerText(name) .. " |cff999999" .. Professions.LevelText(entry) .. "|r")
+        table.insert(parts, UI.PlayerText(name) .. " |cff999999" .. LevelText(entry) .. "|r")
     end
     return table.concat(parts, ", ")
 end
@@ -102,12 +115,12 @@ local function ShowRowTooltip(row)
     end
     local entry = Professions.Of(ns.db.players[UI.selectedName], row.profession.id)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:SetText(row.profession.name)
+    GameTooltip:SetText(ns.ProfessionName(row.profession))
     if entry then
-        GameTooltip:AddLine(Professions.LevelText(entry), 1, 1, 1)
+        GameTooltip:AddLine(LevelText(entry), 1, 1, 1)
     end
-    GameTooltip:AddLine("Click: next rank (Apprentice, Journeyman, Expert, Artisan)", 0.7, 0.7, 0.7)
-    GameTooltip:AddLine("Right-click: remove", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L["Click: next rank (Apprentice, Journeyman, Expert, Artisan)"], 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L["Right-click: remove"], 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end
 
@@ -140,8 +153,7 @@ for i, profession in ipairs(Professions.LIST) do
     row.name:SetPoint("TOPLEFT", NAME_X, 0)
     row.name:SetSize(NAME_W, ROW_H)
     row.name:SetJustifyH("LEFT")
-    row.name:SetWordWrap(false)
-    row.name:SetText(profession.name)
+    row.name:SetWordWrap(false)   -- its text is set in page:Refresh, in your game's language
 
     row.level = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.level:SetPoint("TOPLEFT", LEVEL_X, 0)
@@ -153,7 +165,6 @@ for i, profession in ipairs(Professions.LIST) do
     row.link:SetSize(LINK_W, ROW_H)
     row.link:SetJustifyH("LEFT")
     row.link:SetWordWrap(false)
-    row.link:SetText(LinkText(profession))
 
     -- Everyone view: who has it, on the line below. Long lists wrap.
     row.names = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -187,22 +198,21 @@ local function PlayerNoteText(name)
     local player = ns.db.players[name]
     local lines = {}
     if name == ns.OwnPlayerKey() then
-        table.insert(lines, "This is you: read from the game whenever your skills change, "
-            .. "and shared with guild members who use IPforEVER.")
+        table.insert(lines, L["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."])
     elseif player.professionsTime then
         -- Shared by their own addon: how long ago their game read them.
-        table.insert(lines, "|cff80c0ffShared by " .. UI.ShortName(name) .. "'s own IPforEVER, "
-            .. Sharing.AgeText(GetServerTime() - player.professionsTime) .. ".|r "
-            .. "Changes you make here only last until they share again.")
+        local age = Sharing.AgeText(GetServerTime() - player.professionsTime, L)
+        table.insert(lines, "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age)
+            .. "|r " .. L["Changes you make here only last until they share again."])
     else
-        table.insert(lines, "Click a profession for the next rank, right-click to remove it. "
-            .. "If " .. UI.ShortName(name) .. " installs IPforEVER, their own professions arrive by themselves.")
+        table.insert(lines, L["Click a profession for the next rank, right-click to remove it."] .. " "
+            .. string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], UI.ShortName(name)))
     end
     local count = Professions.MainCount(player)
     if count > 2 then
-        table.insert(lines, "|cffff8040Main professions: " .. count .. ", but a character can only learn 2.|r")
+        table.insert(lines, "|cffff8040" .. string.format(L["Main professions: %d, but a character can only learn 2."], count) .. "|r")
     else
-        table.insert(lines, "Main professions (crafting and gathering): " .. count .. " of 2.")
+        table.insert(lines, string.format(L["Main professions (crafting and gathering): %d of 2."], count))
     end
     return table.concat(lines, "\n")
 end
@@ -215,27 +225,27 @@ local function EveryoneNoteText(names, overview)
         if #entry.names > 0 then
             anyone = true
         elseif entry.profession.kind ~= "secondary" then
-            table.insert(missing, entry.profession.name)
+            table.insert(missing, ns.ProfessionName(entry.profession))
         end
     end
     if not anyone then
-        return "No professions entered yet. Click a player on the left, then click their professions."
+        return L["No professions entered yet. Click a player on the left, then click their professions."]
     end
 
     local lines = {}
     for _, gap in ipairs(Professions.SupplyGaps(ns.db.players, names)) do
         local gatherers = {}
         for _, gatherer in ipairs(gap.gatherers) do
-            table.insert(gatherers, gatherer.name)
+            table.insert(gatherers, ns.ProfessionName(gatherer))
         end
-        table.insert(lines, "|cffffb000" .. gap.profession.name .. "|r (" .. UI.NamesText(gap.names) .. ") needs "
-            .. JoinOr(gatherers) .. ", which nobody has yet.")
+        table.insert(lines, string.format(L["%s (%s) needs %s, which nobody has yet."],
+            "|cffffb000" .. ns.ProfessionName(gap.profession) .. "|r", UI.NamesText(gap.names), JoinOr(gatherers)))
     end
     if #missing > 0 then
-        table.insert(lines, "Nobody has " .. JoinOr(missing) .. " yet.")
+        table.insert(lines, string.format(L["Nobody has %s yet."], JoinOr(missing)))
     end
-    table.insert(lines, "|cff999999Skills like 89/150 come from the players' own IPforEVER; "
-        .. "a rank name means you entered it by hand.|r")
+    table.insert(lines, "|cff999999"
+        .. L["Skills like 89/150 come from the players' own IPforEVER; a rank name means you entered it by hand."] .. "|r")
     return table.concat(lines, "\n")
 end
 
@@ -255,10 +265,10 @@ function page:Refresh()
 
     local noteText
     if player then
-        title:SetText(UI.ShortName(selectedName) .. "'s professions")
+        title:SetText(string.format(L["%s's professions"], UI.ShortName(selectedName)))
         noteText = PlayerNoteText(selectedName)
     else
-        title:SetText("Who has which profession")
+        title:SetText(L["Who has which profession"])
         noteText = EveryoneNoteText(names, overview)
     end
     note:SetText(noteText)
@@ -283,13 +293,16 @@ function page:Refresh()
             y = y + 24
         end
 
+        row.name:SetText(ns.ProfessionName(profession))
+        row.link:SetText(LinkText(profession))
+
         local height
         if player then
             -- One player: their rank or skill in each profession; click to change it.
             local mine = Professions.Of(player, profession.id)
             row:EnableMouse(true)
             ShowAsHeld(row, mine ~= nil)
-            row.level:SetText(mine and Professions.LevelText(mine) or "")
+            row.level:SetText(mine and LevelText(mine) or "")
             row.level:Show()
             row.names:Hide()
             height = ROW_H
@@ -301,7 +314,7 @@ function page:Refresh()
             if #entry.names > 0 then
                 row.names:SetText(HoldersText(entry.names, profession.id))
             else
-                row.names:SetText("|cff808080Nobody yet|r")
+                row.names:SetText("|cff808080" .. L["Nobody yet"] .. "|r")
             end
             row.names:Show()
             height = NAMES_TOP + math.max(row.names:GetStringHeight(), 12) + 6

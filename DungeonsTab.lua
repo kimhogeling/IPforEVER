@@ -9,6 +9,7 @@
 local _, ns = ...
 local Planner = ns.Planner
 local UI = ns.UI
+local L = ns.L   -- texts in your game's language (Locale.lua)
 
 -- Sizes and positions, in pixels.
 local ROW_H, RIGHT_X, RIGHT_W, WINDOW_H = UI.ROW_H, UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
@@ -20,10 +21,9 @@ local DUNGEON_TITLE_Y = INFO_Y - 34
 local DUNGEON_Y = DUNGEON_TITLE_Y - 18
 local DUNGEON_W = RIGHT_W - 26           -- leaves room for the scroll bar
 
-local NO_DUNGEONS_TEXT = "The Group Finder hasn't listed any dungeons yet. "
-    .. "Close this window and open it again in a moment."
+local NO_DUNGEONS_TEXT = L["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."]
 
-local page = UI.CreatePage("Dungeons")
+local page = UI.CreatePage(L["Dungeons"])
 
 -- In the Everyone view, a clicked time: { day = 4, blockID = "evening" }.
 local selectedSlot = nil
@@ -82,7 +82,7 @@ local function ShowCellTooltip(cell)
     GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
     GameTooltip:SetText(SlotText(cell.day, cell.blockID))
     if #names == 0 then
-        GameTooltip:AddLine("Nobody is free.", 1, 1, 1)
+        GameTooltip:AddLine(L["Nobody is free."], 1, 1, 1)
     else
         for _, name in ipairs(names) do
             GameTooltip:AddLine(UI.PlayerText(name))
@@ -223,7 +223,7 @@ local function RefreshGrid()
             local player = ns.db.players[UI.selectedName]
             if Planner.IsFree(player, cell.day, cell.blockID) then
                 cell.fill:SetColorTexture(0.1, 0.6, 0.1, 0.9)
-                cell.text:SetText("free")
+                cell.text:SetText(L["free"])
             else
                 cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
                 cell.text:SetText("")
@@ -242,23 +242,23 @@ end
 
 local function RefreshInfo()
     if UI.selectedName then
-        info:SetText("Click the times " .. UI.ShortName(UI.selectedName)
-            .. " can usually play, and tick the dungeons they still need.")
+        info:SetText(string.format(L["Click the times %s can usually play, and tick the dungeons they still need."],
+            UI.ShortName(UI.selectedName)))
     elseif selectedSlot then
         local when = SlotText(selectedSlot.day, selectedSlot.blockID)
         local names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID)
         if #names == 0 then
-            info:SetText(when .. ": nobody is free.")
+            info:SetText(string.format(L["%s: nobody is free."], when))
         else
-            info:SetText(when .. ", " .. #names .. " free: " .. UI.NamesText(names))
+            info:SetText(string.format(L["%s, %d free: %s"], when, #names, UI.NamesText(names)))
         end
     else
         local best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1]
         if best then
-            info:SetText("Best time so far: " .. SlotText(best.day, best.blockID) .. ", "
-                .. #best.names .. " free. Click a time to plan it.")
+            info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
+                SlotText(best.day, best.blockID), #best.names))
         else
-            info:SetText("Nobody has times entered yet. Click a player on the left to fill in their week.")
+            info:SetText(L["Nobody has times entered yet. Click a player on the left to fill in their week."])
         end
     end
 end
@@ -280,7 +280,7 @@ local function RefreshDungeons()
     if UI.selectedName then
         -- One player: every dungeon, with a tick where they still need it.
         local player = ns.db.players[UI.selectedName]
-        dungeonTitle:SetText("Dungeons " .. UI.ShortName(UI.selectedName) .. " still needs (click to tick)")
+        dungeonTitle:SetText(string.format(L["Dungeons %s still needs (click to tick)"], UI.ShortName(UI.selectedName)))
         for i, dungeon in ipairs(dungeons) do
             local row = GetDungeonRow(i)
             row:Show()
@@ -311,11 +311,11 @@ local function RefreshDungeons()
         local names
         if selectedSlot then
             names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID)
-            dungeonTitle:SetText("What the players free on "
-                .. SlotText(selectedSlot.day, selectedSlot.blockID) .. " still need")
+            dungeonTitle:SetText(string.format(L["What the players free on %s still need"],
+                SlotText(selectedSlot.day, selectedSlot.blockID)))
         else
             names = Planner.SortedNames(ns.db.players)
-            dungeonTitle:SetText("What everyone still needs")
+            dungeonTitle:SetText(L["What everyone still needs"])
         end
 
         local ranked = Planner.RankDungeons(ns.db.players, names, dungeons)
@@ -342,9 +342,9 @@ local function RefreshDungeons()
             if #dungeons == 0 then
                 emptyText = NO_DUNGEONS_TEXT
             elseif selectedSlot then
-                emptyText = "The players free then have no dungeons ticked."
+                emptyText = L["The players free then have no dungeons ticked."]
             else
-                emptyText = "No dungeons ticked yet. Click a player on the left and tick the dungeons they still need."
+                emptyText = L["No dungeons ticked yet. Click a player on the left and tick the dungeons they still need."]
             end
         end
     end

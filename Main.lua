@@ -2,6 +2,7 @@
 -- Startup, the minimap button and the /ip commands.
 
 local _, ns = ...
+local L = ns.L   -- texts in your game's language (Locale.lua)
 local LDB = LibStub("LibDataBroker-1.1")
 local LDBIcon = LibStub("LibDBIcon-1.0")
 
@@ -24,8 +25,8 @@ local dataObject = LDB:NewDataObject("IPforEVER", {
         if guild then
             tooltip:AddLine(guild)
         end
-        tooltip:AddLine("Click to open or close the window.", 1, 1, 1)
-        tooltip:AddLine("Drag to move this button.", 1, 1, 1)
+        tooltip:AddLine(L["Click to open or close the window."], 1, 1, 1)
+        tooltip:AddLine(L["Drag to move this button."], 1, 1, 1)
     end,
 })
 
@@ -35,10 +36,10 @@ local function ToggleMinimapButton()
     settings.hide = not settings.hide
     if settings.hide then
         LDBIcon:Hide("IPforEVER")
-        ns.Say("Minimap button hidden. Type /ip minimap to show it again.")
+        ns.Say(L["Minimap button hidden. Type /ip minimap to show it again."])
     else
         LDBIcon:Show("IPforEVER")
-        ns.Say("Minimap button shown.")
+        ns.Say(L["Minimap button shown."])
     end
 end
 
@@ -96,14 +97,15 @@ SlashCmdList["IPFOREVER"] = function(msg)
         ToggleMinimapButton()
     elseif command == "test" then
         ns.RunTests({
+            { { Locale = ns.Locale }, ns.DefineLocaleTests },
             { ns.Planner, ns.DefinePlannerTests },
             { ns.Professions, ns.DefineProfessionsTests },
             { ns.Sharing, ns.DefineSharingTests },
         }, ns.Say)
     else
-        ns.Say("Commands:")
-        ns.Say("/ip - open or close the window")
-        ns.Say("/ip minimap - hide or show the minimap button")
-        ns.Say("/ip test - run the addon's tests")
+        ns.Say(L["Commands:"])
+        ns.Say(L["/ip - open or close the window"])
+        ns.Say(L["/ip minimap - hide or show the minimap button"])
+        ns.Say(L["/ip test - run the addon's tests"])
     end
 end

@@ -197,6 +197,14 @@ local function DefineTests(Sharing, test, expect)
         expect(Sharing.AgeText(86400), "1 day ago")
         expect(Sharing.AgeText(5 * 86400), "5 days ago")
     end)
+
+    test("AgeText speaks your language, given the texts (L, see Locale.lua)", function()
+        local L = setmetatable({ ["%d min ago"] = "vor %d Min", ["just now"] = "gerade eben" },
+            { __index = function(_, text) return text end })   -- anything else stays English
+        expect(Sharing.AgeText(12 * 60, L), "vor 12 Min")
+        expect(Sharing.AgeText(5, L), "gerade eben")
+        expect(Sharing.AgeText(86400, L), "1 day ago")
+    end)
 end
 
 if ns then

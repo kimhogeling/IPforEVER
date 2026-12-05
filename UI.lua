@@ -10,6 +10,7 @@
 
 local _, ns = ...
 local Planner = ns.Planner
+local L = ns.L   -- texts in your game's language (Locale.lua)
 
 local UI = {}
 ns.UI = UI
@@ -219,7 +220,7 @@ local listEmpty = listContent:CreateFontString(nil, "OVERLAY", "GameFontDisableS
 listEmpty:SetPoint("TOPLEFT", 6, -ROW_H - 6)
 listEmpty:SetWidth(LIST_W - 12)
 listEmpty:SetJustifyH("LEFT")
-listEmpty:SetText("No players yet. Your guild members appear here once the game has sent the guild roster.")
+listEmpty:SetText(L["No players yet. Your guild members appear here once the game has sent the guild roster."])
 
 -- Picks a player (nil: Everyone) and redraws.
 function UI.SelectPlayer(name)
@@ -256,7 +257,7 @@ local function RefreshPlayerList()
 
     local everyone = GetPlayerRow(1)
     everyone.playerName = nil
-    everyone.text:SetText("|cffffd100Everyone|r")
+    everyone.text:SetText("|cffffd100" .. L["Everyone"] .. "|r")
     everyone.selected:SetShown(UI.selectedName == nil)
     everyone:Show()
 
@@ -289,10 +290,11 @@ header:SetWordWrap(false)
 local function RefreshHeader()
     if UI.selectedName then
         local player = ns.db.players[UI.selectedName]
-        header:SetText(UI.PlayerText(UI.selectedName) .. "  |cffffffffLevel " .. (player.level or "?") .. "|r")
+        header:SetText(UI.PlayerText(UI.selectedName) .. "  |cffffffff"
+            .. string.format(L["Level %s"], player.level or "?") .. "|r")
     else
         -- Your guild's name, "<Name>" in guild chat green; "Everyone" without a guild.
-        header:SetText(ns.GuildLabel() or "Everyone")
+        header:SetText(ns.GuildLabel() or L["Everyone"])
     end
 end
 

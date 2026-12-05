@@ -221,17 +221,25 @@ end
 -- Showing it
 ---------------------------------------------------------------------------
 
+-- Without L, every text is its own English text (see Locale.lua).
+local ENGLISH = setmetatable({}, { __index = function(_, text) return text end })
+
 -- "just now", "12 min ago", "3 h ago", "1 day ago", "5 days ago".
-function Sharing.AgeText(seconds)
+-- L: the texts in your language (ns.L in the game); English if left out.
+function Sharing.AgeText(seconds, L)
+    L = L or ENGLISH
     if seconds < 60 then
-        return "just now"
+        return L["just now"]
     elseif seconds < 3600 then
-        return math.floor(seconds / 60) .. " min ago"
+        return string.format(L["%d min ago"], math.floor(seconds / 60))
     elseif seconds < 86400 then
-        return math.floor(seconds / 3600) .. " h ago"
+        return string.format(L["%d h ago"], math.floor(seconds / 3600))
     end
     local days = math.floor(seconds / 86400)
-    return days .. (days == 1 and " day ago" or " days ago")
+    if days == 1 then
+        return L["1 day ago"]
+    end
+    return string.format(L["%d days ago"], days)
 end
 
 if ns then

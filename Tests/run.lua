@@ -12,12 +12,35 @@ if not folder then
     folder = (script == "run.lua") and "../" or ""   -- started from inside Tests/
 end
 
+local Locale = dofile(folder .. "Locale.lua")
 local Planner = dofile(folder .. "Planner.lua")
 local Professions = dofile(folder .. "Professions.lua")
 local Sharing = dofile(folder .. "Sharing.lua")
 local RunTests = dofile(folder .. "Tests/Harness.lua")
 
+-- Every text the addon shows: each L["..."] in the files the .toc loads
+-- (not the libraries or the tests). Tests/LocaleTests.lua checks that each
+-- one has a German translation. The game can't read files, so /ip test skips that.
+local function TextsInCode()
+    local keys, seen = {}, {}
+    for line in io.lines(folder .. "IPforEVER.toc") do
+        if line:match("%.lua$") and not line:match("^Libs/") and not line:match("^Tests/") then
+            local file = assert(io.open(folder .. line))
+            local code = file:read("*a")
+            file:close()
+            for key in code:gmatch('L%["(.-)"%]') do
+                if not seen[key] then
+                    seen[key] = true
+                    table.insert(keys, key)
+                end
+            end
+        end
+    end
+    return keys
+end
+
 local _, failed = RunTests({
+    { { Locale = Locale, codeKeys = TextsInCode() }, dofile(folder .. "Tests/LocaleTests.lua") },
     { Planner, dofile(folder .. "Tests/PlannerTests.lua") },
     { Professions, dofile(folder .. "Tests/ProfessionsTests.lua") },
     { Sharing, dofile(folder .. "Tests/SharingTests.lua") },

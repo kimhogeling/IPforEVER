@@ -9,6 +9,7 @@ It helps us play together: who has time when, which dungeons people still need, 
 ## What it does
 
 The window has a player list on the left (filled from the guild roster) and two tabs.
+It speaks German when your game is set to German, and English otherwise.
 
 ### Dungeons
 
@@ -81,6 +82,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | File | What's in it |
 | --- | --- |
 | `IPforEVER.toc` | The addon's name, saved variables, and the files to load, in order |
+| `Locale.lua` | The German texts, by their English text (no game functions) |
 | `Planner.lua` | Availability and dungeon logic (no game functions) |
 | `Professions.lua` | Profession list, ranks, who has what, supply tips (no game functions) |
 | `Sharing.lua` | The messages addons send each other, which data wins, the outbox (no game functions) |
@@ -89,7 +91,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `DungeonsTab.lua`, `ProfessionsTab.lua` | One page per tab |
 | `Comm.lua` | Sends and receives the shared professions over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
-| `Tests/` | A tiny test harness and the tests for `Planner.lua`, `Professions.lua` and `Sharing.lua` |
+| `Tests/` | A tiny test harness and the tests for `Locale.lua`, `Planner.lua`, `Professions.lua` and `Sharing.lua` |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
 | `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
@@ -117,6 +119,21 @@ Things to keep in mind:
 - **Lua version:** Homebrew installs a newer Lua than the game's 5.1 to run the tests. Keep the code to plain Lua that behaves the same in both.
 - **Where data is saved:** in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`. The game writes it when you log out or `/reload`.
 - **Renaming the folder:** the saved file is named after the addon folder. Rename the folder only while the game is closed, and move that file along with it.
+
+### Texts and translations
+
+Every text the addon shows is written in English inside `L[...]`, and `Locale.lua` has its German version:
+
+```lua
+info:SetText(string.format(L["%s: nobody is free."], when))   -- German: "%s: Niemand ist frei."
+```
+
+- **Adding or changing a text:** change it in the code, then add or update its German line in `Locale.lua`.
+  `lua Tests/run.lua` fails if a text has no German version, or if a German line is no longer used.
+- **Placeholders** (`%s`, `%d`) must stay in the same order in German: Lua 5.1 fills them in order. A test checks this.
+- **Write the text itself inside `L[...]`**, not a variable: the test finds the texts by reading the code.
+- **Profession and dungeon names** come from the game, already in your language.
+- Another language: add a table like `Locale.TRANSLATIONS.deDE` for its code (for example `frFR`).
 
 ## How data sharing works
 
@@ -174,7 +191,7 @@ The game reports names, in the language your game is set to. The addon recognise
   `C_TradeSkillUI.GetTradeSkillDisplayName(skill line)` (`Professions.LocalNames`).
 
 Names aren't shared, only skill line IDs, so players with different languages share with each other just
-fine. The window shows the English names.
+fine. The window shows the names in your game's language.
 
 `Professions.SetFromGame` only gives them a new time when something actually changed, so logging in
 doesn't create "new" data.

@@ -14,7 +14,7 @@ that a beginner can follow.
 
 Files load in the order `IPforEVER.toc` lists them, and share one table: `local _, ns = ...`.
 
-- **Logic, no game functions:** `Planner.lua`, `Professions.lua`, `Sharing.lua`. Each ends with
+- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`. Each ends with
   `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
 - **Game side:** `Data.lua` (saved data, roster, reading the game), `UI.lua` (window, player list,
   tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `Comm.lua` (addon messages), `Main.lua` (events,
@@ -90,7 +90,11 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 ## Style
 
 - Comments explain *why*, in plain English, for readers learning Lua and the WoW API.
-- Text in the window is English (the user's client is English).
+- **Every text the player sees goes through `L["English text"]`** and gets a German line in `Locale.lua`
+  (window, tooltips, minimap button, `/ip` messages). Write the text itself inside `L[...]`, never a variable:
+  `lua Tests/run.lua` reads the code to check every text has German, and that no German line is unused.
+  Sentences with values use `string.format(L["...%s..."], ...)`; keep the placeholders in the same order in
+  German (Lua 5.1 can't reorder them; a test checks). German uses "du". `/ip test` output stays English.
 - Keep the README in step with changes to features, commands, files, or sharing.
 
 ## Git

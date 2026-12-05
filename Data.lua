@@ -5,9 +5,15 @@
 local _, ns = ...
 local Planner = ns.Planner
 
+-- The addon's texts in your game's language, e.g. "deDE" for German (see Locale.lua).
+-- Everything after this file uses ns.L; languages without a translation stay English.
+ns.locale = GetLocale()
+ns.L = ns.Locale.New(ns.Locale.TRANSLATIONS[ns.locale])
+local L = ns.L
+
 -- The weekly grid: days across, time blocks down.
 -- Change the labels to suit your guild. Keep the ids: they are what gets saved.
-ns.DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+ns.DAYS = { L["Mon"], L["Tue"], L["Wed"], L["Thu"], L["Fri"], L["Sat"], L["Sun"] }
 ns.BLOCKS = {
     { id = "afternoon", label = "14-18" },
     { id = "evening",   label = "18-21" },
@@ -188,18 +194,33 @@ local function ReadProfessionsFromGame()
     return readings
 end
 
--- The professions' names in your game's language, asked from the game by their
--- skill line, e.g. { Minage = 186 } in French. English and German work even
--- without this (Professions.lua knows them). Empty if the game can't say.
-local function ProfessionNamesFromGame()
+-- Asks the game for a profession's name in your game's language, by its skill
+-- line: 165 -> "Lederverarbeitung" in German. Nil if the game can't say.
+local function AskGameForName(id)
     local NameOf = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
     if not NameOf then
-        return {}
+        return nil
     end
-    return ns.Professions.LocalNames(function(id)
-        local ok, name = pcall(NameOf, id)   -- pcall: a failing question shouldn't stop the reading
-        return ok and Plain(name) or nil
-    end)
+    local ok, name = pcall(NameOf, id)   -- pcall: a failing question shouldn't stop the addon
+    name = ok and Plain(name)
+    if type(name) == "string" and name ~= "" then
+        return name
+    end
+    return nil
+end
+
+-- The professions' names in your game's language, e.g. { Minage = 186 } in French.
+-- English and German work even without this (Professions.lua knows them).
+local function ProfessionNamesFromGame()
+    return ns.Professions.LocalNames(AskGameForName)
+end
+
+-- A profession's name to show in the window: the game's own name in your
+-- language, or else the German or English name from Professions.LIST.
+function ns.ProfessionName(profession)
+    return AskGameForName(profession.id)
+        or (ns.locale == "deDE" and profession.de)
+        or profession.name
 end
 
 -- Fills in your current character's professions from the game, and shares
