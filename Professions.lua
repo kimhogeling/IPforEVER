@@ -24,7 +24,7 @@ local Professions = {}
 -- de: the German name. Both are used to recognise your own professions in the
 -- game (see SetFromGame). Other languages: see LocalNames.
 Professions.LIST = {
-    { id = 171, name = "Alchemy",        de = "Alchemie",          kind = "craft",
+    { id = 171, name = "Alchemy",        de = "Alchimie",          kind = "craft",
       icon = "Interface\\Icons\\Trade_Alchemy" },
     { id = 164, name = "Blacksmithing",  de = "Schmiedekunst",     kind = "craft",
       icon = "Interface\\Icons\\Trade_BlackSmithing" },
