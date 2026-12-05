@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: IPforEVER
 ## Notes: Our guild addon: plan dungeon runs together, and see who has which profession.
-## Version: 0.2
+## Version: 0.3
 ## SavedVariables: IPforEVERDB
 
 # Libraries first: each one needs the ones above it.
@@ -13,13 +13,17 @@ Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
 # The logic (no game functions), and its tests (/ip test).
 Planner.lua
 Professions.lua
+Sharing.lua
 Tests/Harness.lua
 Tests/PlannerTests.lua
 Tests/ProfessionsTests.lua
+Tests/SharingTests.lua
 
-# The game side: saved data, the window and its tabs, then startup and commands.
+# The game side: saved data, the window and its tabs, sharing with the guild,
+# then startup and commands.
 Data.lua
 UI.lua
 DungeonsTab.lua
 ProfessionsTab.lua
+Comm.lua
 Main.lua

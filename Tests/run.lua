@@ -14,10 +14,12 @@ end
 
 local Planner = dofile(folder .. "Planner.lua")
 local Professions = dofile(folder .. "Professions.lua")
+local Sharing = dofile(folder .. "Sharing.lua")
 local RunTests = dofile(folder .. "Tests/Harness.lua")
 
 local _, failed = RunTests({
     { Planner, dofile(folder .. "Tests/PlannerTests.lua") },
     { Professions, dofile(folder .. "Tests/ProfessionsTests.lua") },
+    { Sharing, dofile(folder .. "Tests/SharingTests.lua") },
 }, print)
 os.exit(failed == 0 and 0 or 1)

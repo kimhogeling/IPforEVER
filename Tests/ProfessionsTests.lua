@@ -101,6 +101,19 @@ local function DefineTests(Professions, test, expect)
         Professions.Remove(NewPlayer(nil), MINING)   -- nothing to remove: no error
     end)
 
+    test("Changing professions by hand marks them as entered by hand (no time)", function()
+        local player = NewPlayer({ [MINING] = { max = 150, skill = 142 } })
+        player.professionsTime = 1000   -- read by the player's own game, at that time
+        Professions.CycleRank(player, MINING)
+        expect(player.professionsTime, nil)
+
+        player.professionsTime = 1000
+        Professions.Remove(player, HERBALISM)   -- they don't have it: nothing changes
+        expect(player.professionsTime, 1000)
+        Professions.Remove(player, MINING)
+        expect(player.professionsTime, nil)
+    end)
+
     test("LevelText shows the skill read from the game, or the rank entered by hand", function()
         expect(Professions.LevelText({ max = 150, skill = 142 }), "142/150")
         expect(Professions.LevelText({ max = 225 }), "Expert")
@@ -191,19 +204,32 @@ local function DefineTests(Professions, test, expect)
             { name = "Mining", skill = 142, max = 150 },
             { name = "Fishing", skill = 1, max = 75 },
             { name = "Poisons", skill = 100, max = 300 },   -- not a profession here: skipped
-        })
+        }, 1000)
         expect(changed, true)
         expect(player.professions, {
             [MINING] = { max = 150, skill = 142 },
             [FISHING] = { max = 75, skill = 1 },
         })
+        expect(player.professionsTime, 1000)   -- when the game read them
     end)
 
     test("SetFromGame with nothing it knows changes nothing", function()
         local player = NewPlayer({ [TAILORING] = { max = 300 } })
-        expect(Professions.SetFromGame(player, {}), false)
-        expect(Professions.SetFromGame(player, { { name = "Poisons", skill = 1, max = 300 } }), false)
+        expect(Professions.SetFromGame(player, {}, 1000), false)
+        expect(Professions.SetFromGame(player, { { name = "Poisons", skill = 1, max = 300 } }, 1000), false)
         expect(player.professions, { [TAILORING] = { max = 300 } })
+        expect(player.professionsTime, nil)
+    end)
+
+    test("SetFromGame with the same professions again keeps the old time", function()
+        local player = NewPlayer(nil)
+        local mining = { { name = "Mining", skill = 142, max = 150 } }
+        Professions.SetFromGame(player, mining, 1000)
+        expect(Professions.SetFromGame(player, mining, 2000), false)
+        expect(player.professionsTime, 1000)   -- nothing new to share
+
+        expect(Professions.SetFromGame(player, { { name = "Mining", skill = 143, max = 150 } }, 3000), true)
+        expect(player.professionsTime, 3000)
     end)
 end
 

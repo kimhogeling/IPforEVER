@@ -3,8 +3,8 @@
 A World of Warcraft addon for our guild **&lt;IPforEVER&gt;** on WoW Forever (game version 1.60.1, interface 16001).
 It helps us play together: who has time when, which dungeons people still need, and who has which profession.
 
-> **Status:** early and in progress. Everything you enter stays on your own computer: there is no syncing
-> between players yet.
+> **Status:** early and in progress. Professions are shared between guild members who use IPforEVER.
+> Free times and dungeons stay on your own computer for now.
 
 ## What it does
 
@@ -25,6 +25,22 @@ The window has a player list on the left (filled from the guild roster) and two 
 - **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
 
 ![The Professions tab for Everyone: each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
+
+### Sharing professions with the guild
+
+Everyone who installs IPforEVER shares their own professions automatically. Their addon reads the
+professions from the game and sends them over the guild's hidden addon channel. Nobody sees these
+messages in chat.
+
+- **The newest data wins.** A player's data comes with the time their own game read it. Professions you
+  entered by hand are never sent, and they are replaced as soon as that player's own data arrives.
+- **Messages only reach players who are online.** The server doesn't keep them. But every addon passes
+  on what it knows: when someone comes online, it asks the others, and they answer with the newest data
+  they have. So you get a colleague's professions even if you never play at the same time, as long as
+  someone else was online with both of you.
+- **It sends only a little.** One short message every couple of seconds at most, so it stays well below
+  the server's limit.
+- **Your own data stays yours.** Nobody else's addon can change your professions: your game knows better.
 
 ## Install
 
@@ -64,11 +80,13 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `IPforEVER.toc` | The addon's name, saved variables, and the files to load, in order |
 | `Planner.lua` | Availability and dungeon logic (no game functions) |
 | `Professions.lua` | Profession list, ranks, who has what, supply tips (no game functions) |
+| `Sharing.lua` | The messages addons send each other, which data wins, the outbox (no game functions) |
 | `Data.lua` | Saved data, guild roster, Group Finder dungeons, your own professions |
 | `UI.lua` | The window, the player list, and the tabs |
 | `DungeonsTab.lua`, `ProfessionsTab.lua` | One page per tab |
+| `Comm.lua` | Sends and receives the shared professions over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
-| `Tests/` | A tiny test harness and the tests for `Planner.lua` and `Professions.lua` |
+| `Tests/` | A tiny test harness and the tests for `Planner.lua`, `Professions.lua` and `Sharing.lua` |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
 

@@ -67,6 +67,7 @@ events:SetScript("OnEvent", function(self, event)
         -- "and ns.db": this event can come before PLAYER_LOGIN, before our data is ready.
         ns.ReadRoster()
         ns.ReadOwnProfessions()   -- you may have just been added to the player list
+        ns.StartSharing()         -- once per login: share yours, ask for the others'
         ns.RefreshWindow()
     elseif event == "SKILL_LINES_CHANGED" and ns.db then
         if ns.ReadOwnProfessions() then
@@ -97,6 +98,7 @@ SlashCmdList["IPFOREVER"] = function(msg)
         ns.RunTests({
             { ns.Planner, ns.DefinePlannerTests },
             { ns.Professions, ns.DefineProfessionsTests },
+            { ns.Sharing, ns.DefineSharingTests },
         }, ns.Say)
     else
         ns.Say("Commands:")

@@ -9,6 +9,9 @@
 -- "max" is the rank's highest skill (75 Apprentice ... 300 Artisan).
 -- "skill" is only there when it was read from the game (your own characters);
 -- professions you enter by hand for others only have a rank.
+-- player.professionsTime says when the player's own game read them (server
+-- time, in seconds). It is nil when you entered them by hand. Sharing.lua
+-- uses it to decide which data is newest.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
 
@@ -114,13 +117,15 @@ function Professions.CycleRank(player, id)
     end
     -- A rank picked by hand has no exact skill, so an old skill is dropped.
     player.professions[id] = nextMax and { max = nextMax } or nil
+    player.professionsTime = nil   -- entered by hand now
     return nextMax
 end
 
 -- Takes a profession away from a player.
 function Professions.Remove(player, id)
-    if player.professions then
+    if player.professions and player.professions[id] then
         player.professions[id] = nil
+        player.professionsTime = nil   -- entered by hand now
     end
 end
 
@@ -217,12 +222,28 @@ end
 -- Your own characters, read from the game
 ---------------------------------------------------------------------------
 
--- Replaces a player's professions with what the game reports:
+-- True if two players' professions are exactly the same.
+local function SameProfessions(a, b)
+    for id, entry in pairs(a) do
+        local other = b[id]
+        if not other or other.max ~= entry.max or other.skill ~= entry.skill then
+            return false
+        end
+    end
+    for id in pairs(b) do
+        if not a[id] then
+            return false
+        end
+    end
+    return true
+end
+
+-- Replaces a player's professions with what the game reports, at time "now":
 --   readings = { { name = "Mining", skill = 142, max = 150 }, ... }
 -- Names this game has no profession for (like "Poisons") are skipped.
 -- If none is left, nothing changes: the game may not have sent them yet.
--- Returns true if the player's professions were replaced.
-function Professions.SetFromGame(player, readings)
+-- Returns true if something changed (then there's something new to share).
+function Professions.SetFromGame(player, readings, now)
     local professions = {}
     local found = false
     for _, reading in ipairs(readings) do
@@ -232,10 +253,15 @@ function Professions.SetFromGame(player, readings)
             found = true
         end
     end
-    if found then
-        player.professions = professions
+    if not found then
+        return false
     end
-    return found
+    if player.professionsTime and SameProfessions(professions, player.professions or {}) then
+        return false   -- the same as last time: keep its time
+    end
+    player.professions = professions
+    player.professionsTime = now
+    return true
 end
 
 if ns then

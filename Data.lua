@@ -37,6 +37,7 @@ local function Plain(value)
     end
     return value
 end
+ns.Plain = Plain
 
 ---------------------------------------------------------------------------
 -- Your guild
@@ -187,14 +188,20 @@ local function ReadProfessionsFromGame()
     return readings
 end
 
--- Fills in your current character's professions from the game.
--- Returns true if they changed. Does nothing until you're in the player list.
+-- Fills in your current character's professions from the game, and shares
+-- them with the guild when they changed (Comm.lua). Returns true if they changed.
+-- Does nothing until you're in the player list.
 function ns.ReadOwnProfessions()
     local key = ns.OwnPlayerKey()
     if not key then
         return false
     end
-    return ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame())
+    -- GetServerTime: the realm's clock, the same for everyone. Newest data wins.
+    local changed = ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame(), GetServerTime())
+    if changed then
+        ns.ShareOwnProfessions()
+    end
+    return changed
 end
 
 ---------------------------------------------------------------------------

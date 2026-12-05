@@ -10,6 +10,7 @@
 local _, ns = ...
 local Planner = ns.Planner
 local Professions = ns.Professions
+local Sharing = ns.Sharing
 local UI = ns.UI
 
 -- Sizes and positions, in pixels.
@@ -186,9 +187,16 @@ local function PlayerNoteText(name)
     local player = ns.db.players[name]
     local lines = {}
     if name == ns.OwnPlayerKey() then
-        table.insert(lines, "This is you: your professions are read from the game whenever your skills change.")
+        table.insert(lines, "This is you: read from the game whenever your skills change, "
+            .. "and shared with guild members who use IPforEVER.")
+    elseif player.professionsTime then
+        -- Shared by their own addon: how long ago their game read them.
+        table.insert(lines, "|cff80c0ffShared by " .. UI.ShortName(name) .. "'s own IPforEVER, "
+            .. Sharing.AgeText(GetServerTime() - player.professionsTime) .. ".|r "
+            .. "Changes you make here only last until they share again.")
     else
-        table.insert(lines, "Click a profession for the next rank, right-click to remove it.")
+        table.insert(lines, "Click a profession for the next rank, right-click to remove it. "
+            .. "If " .. UI.ShortName(name) .. " installs IPforEVER, their own professions arrive by themselves.")
     end
     local count = Professions.MainCount(player)
     if count > 2 then
@@ -226,6 +234,8 @@ local function EveryoneNoteText(names, overview)
     if #missing > 0 then
         table.insert(lines, "Nobody has " .. JoinOr(missing) .. " yet.")
     end
+    table.insert(lines, "|cff999999Skills like 89/150 come from the players' own IPforEVER; "
+        .. "a rank name means you entered it by hand.|r")
     return table.concat(lines, "\n")
 end
 
