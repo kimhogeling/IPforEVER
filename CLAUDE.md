@@ -19,8 +19,8 @@ Files load in the order `IPforEVER.toc` lists them, and share one table: `local 
 - **Game side:** `Data.lua` (saved data, roster, reading the game), `UI.lua` (window, player list,
   tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `Comm.lua` (addon messages), `Main.lua` (events,
   minimap button, `/ip` commands).
-- **Tests:** `Tests/Harness.lua`, one `Tests/<Name>Tests.lua` per logic file, `Tests/run.lua` (not in
-  the TOC).
+- **Tests:** `Tests/Harness.lua`, one `Tests/<Name>Tests.lua` per logic file, `Tests/run.lua`, and
+  `Tests/GuildSimulation.lua` (the last two aren't in the TOC).
 
 Put new logic in a logic file, not in the game side, so it can be tested. A new logic file needs three
 entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`).
@@ -28,7 +28,10 @@ entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`
 ## Workflow
 
 1. **Tests first.** Write or change the test, see it fail, then change the code.
-2. `lua Tests/run.lua` must pass (exit code 0).
+2. `lua Tests/run.lua` must pass (exit code 0), and so must `lua Tests/GuildSimulation.lua`: fake games
+   running the whole addon, sharing over a fake guild channel. It fakes every WoW function the addon
+   calls; when the addon starts calling a new one, add a fake for it in `NewGame`. A sharing change needs
+   a scenario there too.
 3. `luac -p <file>` on every changed `.lua` file.
 4. No accidental globals. This lists every global the code sets:
 

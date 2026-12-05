@@ -91,7 +91,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `DungeonsTab.lua`, `ProfessionsTab.lua` | One page per tab |
 | `Comm.lua` | Sends and receives the shared professions over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
-| `Tests/` | A tiny test harness and the tests for `Locale.lua`, `Planner.lua`, `Professions.lua` and `Sharing.lua` |
+| `Tests/` | A tiny test harness, the tests for `Locale.lua`, `Planner.lua`, `Professions.lua` and `Sharing.lua`, and `GuildSimulation.lua`, a guild of fake games sharing with each other |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
 | `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
@@ -108,11 +108,26 @@ Editor settings aren't shared through git (`.idea/` and `.vscode/` are ignored),
 
 ### Run the tests
 
-On a Mac (needs Lua: `brew install lua`):
+On a Mac (needs Lua: `brew install lua`), from the addon folder:
 
 ```bash
 lua Tests/run.lua
 ```
+
+```bash
+lua Tests/GuildSimulation.lua
+```
+
+- **`Tests/run.lua`** tests the rules one at a time: the logic files, and that every text has its German version.
+  `/ip test` runs the same tests in the game.
+- **`Tests/GuildSimulation.lua`** plays out a few evenings in a guild of fake games. Each one runs the whole
+  addon, and they're joined by a fake guild channel with the server's speed limit. It checks that
+  professions get passed on, that made-up messages don't stick, that German and French game clients work,
+  and that nobody ever sends too fast. It stops at the first wrong result and prints
+  `WRONG: <what it got>, expected <what it should be>`. Run it whenever you change sharing (`Comm.lua`,
+  `Sharing.lua`, `Data.lua`). The comments at its top explain how to add a scenario.
+
+Both take under a second and end with exit code 0 when everything is fine.
 
 Things to keep in mind:
 
@@ -332,6 +347,8 @@ Older versions of the addon ignore messages they don't understand. So:
 ### Testing it
 
 - **On your Mac:** `lua Tests/run.lua` checks all the rules: the format, which data wins, and the outbox.
+  `lua Tests/GuildSimulation.lua` checks them working together, over several evenings, in a guild of fake
+  games (see "Run the tests").
 - **In the game:** you need two players with this version. Log in together and wait about 10 seconds.
   The other player's page on the Professions tab then says "Shared by … own IPforEVER, just now".
 
