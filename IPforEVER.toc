@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: Guild Dungeon Planner
-## Notes: Plan guild dungeon runs: who has time when, and which dungeons they still need.
-## Version: 0.1
-## SavedVariables: GuildDungeonPlannerDB
+## Title: IPforEVER
+## Notes: Our guild addon: plan dungeon runs together, and see who has which profession.
+## Version: 0.2
+## SavedVariables: IPforEVERDB
 
 # Libraries first: each one needs the ones above it.
 Libs/LibStub/LibStub.lua
@@ -10,7 +10,7 @@ Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
 Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua
 Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
 
-# The logic (no game functions), and its tests (/gdp test).
+# The logic (no game functions), and its tests (/ipf test).
 Planner.lua
 Professions.lua
 Tests/Harness.lua

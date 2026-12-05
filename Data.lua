@@ -26,7 +26,7 @@ end
 
 -- Prints a line in chat with our green label in front.
 function ns.Say(text)
-    print("|cff33ff99Guild Dungeon Planner:|r " .. text)
+    print("|cff33ff99IPforEVER:|r " .. text)
 end
 
 -- Some game values can be "secret" on this client (for example in combat or
@@ -74,12 +74,12 @@ end
 -- The saved file
 ---------------------------------------------------------------------------
 
--- Call at PLAYER_LOGIN: by then the game has loaded GuildDungeonPlannerDB from disk.
+-- Call at PLAYER_LOGIN: by then the game has loaded IPforEVERDB from disk.
 function ns.InitData()
-    GuildDungeonPlannerDB = GuildDungeonPlannerDB or {}
-    GuildDungeonPlannerDB.players = GuildDungeonPlannerDB.players or {}
-    GuildDungeonPlannerDB.minimap = GuildDungeonPlannerDB.minimap or {}
-    ns.db = GuildDungeonPlannerDB
+    IPforEVERDB = IPforEVERDB or {}
+    IPforEVERDB.players = IPforEVERDB.players or {}
+    IPforEVERDB.minimap = IPforEVERDB.minimap or {}
+    ns.db = IPforEVERDB
 end
 
 ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 -- Main.lua
--- Startup, the minimap button and the /gdp commands.
+-- Startup, the minimap button and the /ipf commands.
 
 local _, ns = ...
 local LDB = LibStub("LibDataBroker-1.1")
@@ -9,9 +9,9 @@ local LDBIcon = LibStub("LibDBIcon-1.0")
 -- The minimap button
 ---------------------------------------------------------------------------
 
-local dataObject = LDB:NewDataObject("GuildDungeonPlanner", {
+local dataObject = LDB:NewDataObject("IPforEVER", {
     type = "launcher",
-    text = "Guild Dungeon Planner",
+    text = "IPforEVER",
     icon = "Interface\\Icons\\INV_Misc_Map_01",
 
     OnClick = function(self, mouseButton)
@@ -19,12 +19,12 @@ local dataObject = LDB:NewDataObject("GuildDungeonPlanner", {
     end,
 
     OnTooltipShow = function(tooltip)
-        tooltip:AddLine("Guild Dungeon Planner")
+        tooltip:AddLine("IPforEVER")
         local guild = ns.GuildLabel()
         if guild then
             tooltip:AddLine(guild)
         end
-        tooltip:AddLine("Click to open or close the planner.", 1, 1, 1)
+        tooltip:AddLine("Click to open or close the window.", 1, 1, 1)
         tooltip:AddLine("Drag to move this button.", 1, 1, 1)
     end,
 })
@@ -34,10 +34,10 @@ local function ToggleMinimapButton()
     local settings = ns.db.minimap
     settings.hide = not settings.hide
     if settings.hide then
-        LDBIcon:Hide("GuildDungeonPlanner")
-        ns.Say("Minimap button hidden. Type /gdp minimap to show it again.")
+        LDBIcon:Hide("IPforEVER")
+        ns.Say("Minimap button hidden. Type /ipf minimap to show it again.")
     else
-        LDBIcon:Show("GuildDungeonPlanner")
+        LDBIcon:Show("IPforEVER")
         ns.Say("Minimap button shown.")
     end
 end
@@ -56,7 +56,7 @@ events:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
         ns.InitData()
         ns.RestoreWindowPosition()
-        LDBIcon:Register("GuildDungeonPlanner", dataObject, ns.db.minimap)
+        LDBIcon:Register("IPforEVER", dataObject, ns.db.minimap)
         ns.RequestRoster()
     elseif event == "PLAYER_GUILD_UPDATE" and ns.db then
         -- At login the game may not know your guild yet; ask again once it does,
@@ -79,12 +79,14 @@ end)
 -- Slash commands
 ---------------------------------------------------------------------------
 
--- /gdp           open or close the planner
--- /gdp minimap   hide or show the minimap button
--- /gdp test      run the addon's tests (see the Tests folder)
-SLASH_GUILDDUNGEONPLANNER1 = "/gdp"
-SLASH_GUILDDUNGEONPLANNER2 = "/guilddungeonplanner"
-SlashCmdList["GUILDDUNGEONPLANNER"] = function(msg)
+-- /ipf           open or close the window
+-- /ipf minimap   hide or show the minimap button
+-- /ipf test      run the addon's tests (see the Tests folder)
+-- /gdp, the addon's old command, still works the same way.
+SLASH_IPFOREVER1 = "/ipf"
+SLASH_IPFOREVER2 = "/ipforever"
+SLASH_IPFOREVER3 = "/gdp"
+SlashCmdList["IPFOREVER"] = function(msg)
     local command = strtrim(msg):lower()
 
     if command == "" then
@@ -98,8 +100,8 @@ SlashCmdList["GUILDDUNGEONPLANNER"] = function(msg)
         }, ns.Say)
     else
         ns.Say("Commands:")
-        ns.Say("/gdp - open or close the planner")
-        ns.Say("/gdp minimap - hide or show the minimap button")
-        ns.Say("/gdp test - run the addon's tests")
+        ns.Say("/ipf - open or close the window")
+        ns.Say("/ipf minimap - hide or show the minimap button")
+        ns.Say("/ipf test - run the addon's tests")
     end
 end

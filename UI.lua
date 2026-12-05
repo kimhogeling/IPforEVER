@@ -112,7 +112,7 @@ end
 -- The window
 ---------------------------------------------------------------------------
 
-local window = CreateFrame("Frame", "GuildDungeonPlannerWindow", UIParent, "BasicFrameTemplateWithInset")
+local window = CreateFrame("Frame", "IPforEVERWindow", UIParent, "BasicFrameTemplateWithInset")
 window:SetSize(WINDOW_W, WINDOW_H)
 window:SetPoint("CENTER")
 window:SetClampedToScreen(true)   -- can't be dragged off the screen
@@ -129,11 +129,11 @@ window:SetScript("OnDragStop", function(self)
 end)
 
 -- Close with the Escape key.
-table.insert(UISpecialFrames, "GuildDungeonPlannerWindow")
+table.insert(UISpecialFrames, "IPforEVERWindow")
 
 local title = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 title:SetPoint("TOP", window, "TOP", 0, -6)
-title:SetText("Guild Dungeon Planner")
+title:SetText("IPforEVER")
 
 -- Puts the window back where you left it last time.
 function ns.RestoreWindowPosition()
@@ -187,7 +187,7 @@ function UI.CreatePage(label)
     page:Hide()
 
     -- Blizzard's tab functions find the tabs by name: <window name>Tab1, Tab2, ...
-    local tab = CreateFrame("Button", "GuildDungeonPlannerWindowTab" .. index, window, "PanelTabButtonTemplate")
+    local tab = CreateFrame("Button", "IPforEVERWindowTab" .. index, window, "PanelTabButtonTemplate")
     tab:SetID(index)
     tab:SetText(label)
     PanelTemplates_TabResize(tab, 0)   -- as wide as its text

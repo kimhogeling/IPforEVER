@@ -1,7 +1,7 @@
 -- Tests/run.lua
 -- Runs all the addon's tests outside the game. Needs Lua installed on your Mac.
 --
---     lua "/Applications/World of Warcraft/_forever_/Interface/AddOns/GuildDungeonPlanner/Tests/run.lua"
+--     lua "/Applications/World of Warcraft/_forever_/Interface/AddOns/IPforEVER/Tests/run.lua"
 --
 -- This file is not in the .toc, so the game never loads it.
 

@@ -3,8 +3,7 @@
 A World of Warcraft addon for our guild **&lt;IPforEVER&gt;** on WoW Forever (game version 1.60.1, interface 16001).
 It helps us play together: who has time when, which dungeons people still need, and who has which profession.
 
-> **Status:** early and in progress. The addon is still called **Guild Dungeon Planner** (`/gdp`) and is
-> about to be renamed to IPforEVER. Everything you enter stays on your own computer: there is no syncing
+> **Status:** early and in progress. Everything you enter stays on your own computer: there is no syncing
 > between players yet.
 
 ## What it does
@@ -26,15 +25,15 @@ The window has a player list on the left (filled from the guild roster) and two 
    - Download **Code → Download source code → zip** on GitLab.
    - Clone the project with git (see below).
 2. Put the folder into `World of Warcraft/_forever_/Interface/AddOns/` and name it exactly
-   **`GuildDungeonPlanner`**. The folder name must match the `.toc` file inside it, or the game ignores
-   the addon. A downloaded zip unpacks as something like `ipforever-main`, so rename it.
+   **`IPforEVER`**. The folder name must match the `.toc` file inside it (`IPforEVER.toc`), or the game
+   ignores the addon. A downloaded zip unpacks as something like `ipforever-main`, so rename it.
 3. Start the game. If the addon doesn't show up, check the **AddOns** button on the character selection screen.
 
 With git (macOS):
 
 ```bash
 cd "/Applications/World of Warcraft/_forever_/Interface/AddOns"
-git clone ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git GuildDungeonPlanner
+git clone ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git IPforEVER
 ```
 
 To update, run `git pull` in that folder (or download the zip again), then `/reload` in the game.
@@ -43,9 +42,12 @@ To update, run `git pull` in that folder (or download the zip again), then `/rel
 
 | Command | What it does |
 | --- | --- |
-| `/gdp` | Open or close the window (the minimap button does the same) |
-| `/gdp minimap` | Hide or show the minimap button |
-| `/gdp test` | Run the addon's tests in the game |
+| `/ipf` | Open or close the window (the minimap button does the same) |
+| `/ipf minimap` | Hide or show the minimap button |
+| `/ipf test` | Run the addon's tests in the game |
+
+`/ipforever` works as well, and so does `/gdp`, the command from when the addon was still called
+Guild Dungeon Planner.
 
 ## Development
 
@@ -53,7 +55,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 
 | File | What's in it |
 | --- | --- |
-| `GuildDungeonPlanner.toc` | The addon's name, saved variables, and the files to load, in order |
+| `IPforEVER.toc` | The addon's name, saved variables, and the files to load, in order |
 | `Planner.lua` | Availability and dungeon logic (no game functions) |
 | `Professions.lua` | Profession list, ranks, who has what, supply tips (no game functions) |
 | `Data.lua` | Saved data, guild roster, Group Finder dungeons, your own professions |
@@ -72,7 +74,7 @@ lua Tests/run.lua
 Things to keep in mind:
 
 - **Lua version:** WoW runs Lua 5.1. Keep tested code to plain Lua that behaves the same in 5.1 and newer versions.
-- **Where data is saved:** in `WTF/Account/<account>/SavedVariables/GuildDungeonPlanner.lua`. The game writes it when you log out or `/reload`.
+- **Where data is saved:** in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`. The game writes it when you log out or `/reload`.
 - **Renaming the folder:** the saved file is named after the addon folder. Rename the folder only while the game is closed, and move that file along with it.
 
 ## Libraries
