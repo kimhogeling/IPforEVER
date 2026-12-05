@@ -8,16 +8,23 @@ It helps us play together: who has time when, which dungeons people still need, 
 
 ## What it does
 
-The window has a player list on the left (filled from the guild roster) and two tabs:
+The window has a player list on the left (filled from the guild roster) and two tabs.
 
-- **Dungeons**
-  - Pick a player and click the times they can usually play. Then tick the dungeons they still need.
-  - Pick **Everyone** to see how many players are free at each time.
-  - Click a time to see who is free then, and which dungeons those players need most.
-- **Professions**
-  - Pick a player and click a profession to raise its rank (Apprentice → Journeyman → Expert → Artisan). Right-click removes it.
-  - Your own characters fill themselves in from the game whenever you play them.
-  - **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
+### Dungeons
+
+- Pick a player and click the times they can usually play. Then tick the dungeons they still need.
+- Pick **Everyone** to see how many players are free at each time.
+- Click a time to see who is free then, and which dungeons those players need most.
+
+![The Dungeons tab for Everyone: a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
+
+### Professions
+
+- Pick a player and click a profession to raise its rank (Apprentice → Journeyman → Expert → Artisan). Right-click removes it.
+- Your own characters fill themselves in from the game whenever you play them.
+- **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
+
+![The Professions tab for Everyone: each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
 
 ## Install
 
@@ -63,6 +70,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Main.lua` | Startup, events, minimap button, slash commands |
 | `Tests/` | A tiny test harness and the tests for `Planner.lua` and `Professions.lua` |
 | `Libs/` | Embedded libraries (see below) |
+| `docs/` | The screenshots in this README (the game ignores this folder) |
 
 ### Set your editor to Lua 5.1
 
