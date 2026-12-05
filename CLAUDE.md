@@ -60,7 +60,8 @@ docs don't always apply.
   roster's 17th value. Use `ns.OwnPlayerKey()` for your key in `ns.db.players`.
 - **Professions:** the IDs from `GetProfessionInfo` are wrong, so professions are matched by their
   **name** (`Professions.ByName`). The name is in the client's language: English and German are in
-  `Professions.LIST`; others come from `C_TradeSkillUI.GetTradeSkillDisplayName` (`Professions.LocalNames`).
+  `Professions.LIST`; others come from `C_TradeSkillUI.GetTradeSkillDisplayName` (`Professions.LocalNames`),
+  which works on Forever with the classic skill line IDs (checked on a German client: 165 → "Lederverarbeitung").
   Test new matching code with a German name. `GetProfessions` returns nil gaps: walk `select("#", ...)`.
 - **Secret values:** some game values can't be used by addons (in combat, in dungeons). Pass game
   values through `ns.Plain`, which turns them into nil.
