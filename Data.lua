@@ -188,6 +188,20 @@ local function ReadProfessionsFromGame()
     return readings
 end
 
+-- The professions' names in your game's language, asked from the game by their
+-- skill line, e.g. { Minage = 186 } in French. English and German work even
+-- without this (Professions.lua knows them). Empty if the game can't say.
+local function ProfessionNamesFromGame()
+    local NameOf = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+    if not NameOf then
+        return {}
+    end
+    return ns.Professions.LocalNames(function(id)
+        local ok, name = pcall(NameOf, id)   -- pcall: a failing question shouldn't stop the reading
+        return ok and Plain(name) or nil
+    end)
+end
+
 -- Fills in your current character's professions from the game, and shares
 -- them with the guild when they changed (Comm.lua). Returns true if they changed.
 -- Does nothing until you're in the player list.
@@ -197,7 +211,8 @@ function ns.ReadOwnProfessions()
         return false
     end
     -- GetServerTime: the realm's clock, the same for everyone. Newest data wins.
-    local changed = ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame(), GetServerTime())
+    local changed = ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame(), GetServerTime(),
+        ProfessionNamesFromGame())
     if changed then
         ns.ShareOwnProfessions()
     end

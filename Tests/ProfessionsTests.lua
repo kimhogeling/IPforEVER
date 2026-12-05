@@ -57,6 +57,43 @@ local function DefineTests(Professions, test, expect)
         expect(Professions.ByName(nil), nil)
     end)
 
+    test("ByName knows the German names too: our guild plays in German as well", function()
+        expect(Professions.ByName("Bergbau").id, MINING)
+        expect(Professions.ByName("Kräuterkunde").id, HERBALISM)
+        expect(Professions.ByName("Kürschnerei").id, SKINNING)
+        expect(Professions.ByName("Alchemie").id, ALCHEMY)
+        expect(Professions.ByName("Erste Hilfe").id, FIRST_AID)
+        expect(Professions.ByName("Alchimie"), nil)   -- that's French: the game supplies those (LocalNames)
+    end)
+
+    test("Every profession has a German name, and no name stands for two professions", function()
+        local seen = {}
+        for _, profession in ipairs(Professions.LIST) do
+            expect(type(profession.de), "string")
+            for _, name in ipairs({ profession.name, profession.de }) do
+                expect(seen[name], nil)
+                seen[name] = true
+                expect(Professions.ByName(name), profession)
+            end
+        end
+    end)
+
+    test("LocalNames: the names the game uses in its language, by skill line", function()
+        -- A French game, asked for each profession's name. It knows only two here.
+        local french = { [MINING] = "Minage", [HERBALISM] = "Herboristerie", [FISHING] = "", [COOKING] = 42 }
+        local names = Professions.LocalNames(function(id) return french[id] end)
+        expect(names, { Minage = MINING, Herboristerie = HERBALISM })   -- "" and 42 aren't names
+        expect(Professions.LocalNames(function() return nil end), {})   -- a game that can't say
+    end)
+
+    test("ByName finds names from the game's language, given LocalNames", function()
+        local names = { Minage = MINING }
+        expect(Professions.ByName("Minage", names).id, MINING)
+        expect(Professions.ByName("Minage"), nil)
+        expect(Professions.ByName("Mining", names).id, MINING)   -- English still works
+        expect(Professions.ByName("Minage", { Minage = 12345 }), nil)   -- not a profession of this game
+    end)
+
     test("SuppliersOf: which gathering professions bring the materials", function()
         expect(Ids(Professions.SuppliersOf(ALCHEMY)), { HERBALISM })
         expect(Ids(Professions.SuppliersOf(BLACKSMITHING)), { MINING })
@@ -211,6 +248,20 @@ local function DefineTests(Professions, test, expect)
             [FISHING] = { max = 75, skill = 1 },
         })
         expect(player.professionsTime, 1000)   -- when the game read them
+    end)
+
+    test("SetFromGame reads a German game, and any language the game names (LocalNames)", function()
+        local player = NewPlayer(nil)
+        expect(Professions.SetFromGame(player, {
+            { name = "Bergbau", skill = 120, max = 150 },
+            { name = "Angeln", skill = 10, max = 75 },
+        }, 1000), true)
+        expect(player.professions, { [MINING] = { max = 150, skill = 120 }, [FISHING] = { max = 75, skill = 10 } })
+
+        local other = NewPlayer(nil)
+        expect(Professions.SetFromGame(other, { { name = "Minage", skill = 5, max = 75 } }, 1000,
+            { Minage = MINING }), true)
+        expect(other.professions, { [MINING] = { max = 75, skill = 5 } })
     end)
 
     test("SetFromGame with nothing it knows changes nothing", function()

@@ -20,24 +20,34 @@ local Professions = {}
 -- The professions of this game, in the order the window shows them.
 -- kind: "craft" makes things, "gather" collects materials, "secondary" anyone can learn.
 -- supplies: the professions this one gathers materials for.
--- The names are the game's English names, used to read your own professions.
+-- name: the game's English name, shown in the window.
+-- de: the German name. Both are used to recognise your own professions in the
+-- game (see SetFromGame). Other languages: see LocalNames.
 Professions.LIST = {
-    { id = 171, name = "Alchemy",        kind = "craft",     icon = "Interface\\Icons\\Trade_Alchemy" },
-    { id = 164, name = "Blacksmithing",  kind = "craft",     icon = "Interface\\Icons\\Trade_BlackSmithing" },
-    { id = 333, name = "Enchanting",     kind = "craft",     icon = "Interface\\Icons\\Trade_Engraving" },
-    { id = 202, name = "Engineering",    kind = "craft",     icon = "Interface\\Icons\\Trade_Engineering" },
-    { id = 165, name = "Leatherworking", kind = "craft",     icon = "Interface\\Icons\\Trade_LeatherWorking" },
-    { id = 197, name = "Tailoring",      kind = "craft",     icon = "Interface\\Icons\\Trade_Tailoring" },
-    { id = 182, name = "Herbalism",      kind = "gather",    icon = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
-      supplies = { 171 } },
-    { id = 186, name = "Mining",         kind = "gather",    icon = "Interface\\Icons\\Trade_Mining",
-      supplies = { 164, 202 } },
-    { id = 393, name = "Skinning",       kind = "gather",    icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
-      supplies = { 165 } },
-    { id = 185, name = "Cooking",        kind = "secondary", icon = "Interface\\Icons\\INV_Misc_Food_15" },
-    { id = 129, name = "First Aid",      kind = "secondary", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
-    { id = 356, name = "Fishing",        kind = "secondary", icon = "Interface\\Icons\\Trade_Fishing",
-      supplies = { 185 } },
+    { id = 171, name = "Alchemy",        de = "Alchemie",          kind = "craft",
+      icon = "Interface\\Icons\\Trade_Alchemy" },
+    { id = 164, name = "Blacksmithing",  de = "Schmiedekunst",     kind = "craft",
+      icon = "Interface\\Icons\\Trade_BlackSmithing" },
+    { id = 333, name = "Enchanting",     de = "Verzauberkunst",    kind = "craft",
+      icon = "Interface\\Icons\\Trade_Engraving" },
+    { id = 202, name = "Engineering",    de = "Ingenieurskunst",   kind = "craft",
+      icon = "Interface\\Icons\\Trade_Engineering" },
+    { id = 165, name = "Leatherworking", de = "Lederverarbeitung", kind = "craft",
+      icon = "Interface\\Icons\\Trade_LeatherWorking" },
+    { id = 197, name = "Tailoring",      de = "Schneiderei",       kind = "craft",
+      icon = "Interface\\Icons\\Trade_Tailoring" },
+    { id = 182, name = "Herbalism",      de = "Kräuterkunde",      kind = "gather",
+      icon = "Interface\\Icons\\Spell_Nature_NatureTouchGrow", supplies = { 171 } },
+    { id = 186, name = "Mining",         de = "Bergbau",           kind = "gather",
+      icon = "Interface\\Icons\\Trade_Mining", supplies = { 164, 202 } },
+    { id = 393, name = "Skinning",       de = "Kürschnerei",       kind = "gather",
+      icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", supplies = { 165 } },
+    { id = 185, name = "Cooking",        de = "Kochkunst",         kind = "secondary",
+      icon = "Interface\\Icons\\INV_Misc_Food_15" },
+    { id = 129, name = "First Aid",      de = "Erste Hilfe",       kind = "secondary",
+      icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
+    { id = 356, name = "Fishing",        de = "Angeln",            kind = "secondary",
+      icon = "Interface\\Icons\\Trade_Fishing", supplies = { 185 } },
 }
 
 -- The ranks: each one raises the highest skill you can reach.
@@ -49,6 +59,7 @@ local byID, byName = {}, {}
 for _, profession in ipairs(Professions.LIST) do
     byID[profession.id] = profession
     byName[profession.name] = profession
+    byName[profession.de] = profession
 end
 
 -- Sorts names alphabetically, ignoring upper and lower case ("anna" before "Ben").
@@ -69,9 +80,28 @@ function Professions.Get(id)
     return byID[id]
 end
 
--- A profession by its English name, e.g. "Mining". Nil if this game has none by that name.
-function Professions.ByName(name)
-    return name and byName[name]
+-- A profession by its English or German name, e.g. "Mining" or "Bergbau".
+-- localNames (optional, from LocalNames) adds the names in your game's language.
+-- Nil if this game has no profession by that name.
+function Professions.ByName(name, localNames)
+    if not name then
+        return nil
+    end
+    return byName[name] or (localNames and byID[localNames[name]])
+end
+
+-- The professions' names in your game's language, e.g. { Minage = 186 } in French.
+-- nameOf(id) asks the game for the name of a skill line; Data.lua passes it in,
+-- so this file stays free of game functions.
+function Professions.LocalNames(nameOf)
+    local names = {}
+    for _, profession in ipairs(Professions.LIST) do
+        local name = nameOf(profession.id)
+        if type(name) == "string" and name ~= "" then
+            names[name] = profession.id
+        end
+    end
+    return names
 end
 
 -- The gathering professions that bring the materials for a profession, e.g. Alchemy -> { Herbalism }.
@@ -240,14 +270,15 @@ end
 
 -- Replaces a player's professions with what the game reports, at time "now":
 --   readings = { { name = "Mining", skill = 142, max = 150 }, ... }
+-- The names can be English, German, or in localNames (see LocalNames).
 -- Names this game has no profession for (like "Poisons") are skipped.
 -- If none is left, nothing changes: the game may not have sent them yet.
 -- Returns true if something changed (then there's something new to share).
-function Professions.SetFromGame(player, readings, now)
+function Professions.SetFromGame(player, readings, now, localNames)
     local professions = {}
     local found = false
     for _, reading in ipairs(readings) do
-        local profession = Professions.ByName(reading.name)
+        local profession = Professions.ByName(reading.name, localNames)
         if profession then
             professions[profession.id] = { max = reading.max, skill = reading.skill }
             found = true

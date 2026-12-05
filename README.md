@@ -156,7 +156,7 @@ what decides which data is newest.
 These are the skill line IDs: Alchemy 171, Blacksmithing 164, Enchanting 333, Engineering 202,
 Leatherworking 165, Tailoring 197, Herbalism 182, Mining 186, Skinning 393, Cooking 185, First Aid 129,
 Fishing 356 (`Professions.LIST`). The game's own profession IDs are wrong on Forever, so your professions
-are matched to these by their English name.
+are matched to these by their name (see below).
 
 ### How your own professions are read
 
@@ -166,6 +166,15 @@ This happens:
 - when the guild roster arrives,
 - whenever your skills change (`SKILL_LINES_CHANGED`),
 - when you open the window.
+
+The game reports names, in the language your game is set to. The addon recognises:
+
+- **English and German** names: they're in `Professions.LIST` (`name` and `de`).
+- **Any other language**, by asking the game for each profession's name with
+  `C_TradeSkillUI.GetTradeSkillDisplayName(skill line)` (`Professions.LocalNames`).
+
+Names aren't shared, only skill line IDs, so players with different languages share with each other just
+fine. The window shows the English names.
 
 `Professions.SetFromGame` only gives them a new time when something actually changed, so logging in
 doesn't create "new" data.

@@ -59,9 +59,9 @@ docs don't always apply.
   "Halsin Pierog". Find yourself with `Planner.OwnName`, which compares `UnitGUID("player")` with the
   roster's 17th value. Use `ns.OwnPlayerKey()` for your key in `ns.db.players`.
 - **Professions:** the IDs from `GetProfessionInfo` are wrong, so professions are matched by their
-  **English name** (`Professions.ByName`). `GetProfessions` returns nil gaps: walk `select("#", ...)`.
-  Known gap: a game client in another language (German!) has other names, so its own professions
-  aren't recognised. Fix it by learning names, not by guessing translations.
+  **name** (`Professions.ByName`). The name is in the client's language: English and German are in
+  `Professions.LIST`; others come from `C_TradeSkillUI.GetTradeSkillDisplayName` (`Professions.LocalNames`).
+  Test new matching code with a German name. `GetProfessions` returns nil gaps: walk `select("#", ...)`.
 - **Secret values:** some game values can't be used by addons (in combat, in dungeons). Pass game
   values through `ns.Plain`, which turns them into nil.
 - **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
