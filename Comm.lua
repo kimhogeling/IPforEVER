@@ -37,7 +37,7 @@ end
 -- Nothing happens for professions entered by hand: those aren't shared.
 local function QueueRecord(name, delay)
     local player = ns.db.players[name]
-    local text = player and Sharing.EncodeProfessions(name, player)
+    local text = player and Sharing.EncodeProfessions(name, player, GetServerTime())
     if text then
         Sharing.Queue(outbox, { owner = name, time = player.professionsTime, text = text }, GetTime() + delay)
     end
@@ -102,12 +102,17 @@ local function OnMessage(text)
             end
         end
     elseif message.kind == "P" then
+        local result = Sharing.Apply(ns.db.players, message, ns.OwnPlayerKey(), GetServerTime())
+        if result == "future" then
+            return   -- made up or broken: not passed on, and no reason to drop what we were going to send
+        end
         Sharing.Heard(outbox, message.owner, message.time)
-        local result = Sharing.Apply(ns.db.players, message, ns.OwnPlayerKey())
         if result == "stored" then
             ns.RefreshWindow()
         elseif result == "older" then
             QueueRecord(message.owner, AnswerDelay())   -- they have old data: send our newer one
+        elseif result == "corrected" then
+            QueueRecord(message.owner, AnswerDelay())   -- wrong data about you: send yours, now newer
         end
     end
 end

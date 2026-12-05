@@ -13,7 +13,10 @@
 --     passes them on. So you get Anna's even if you never play at the same
 --     time as her: anyone who was online with her can pass hers on to you.
 --   * Newest wins: a player's data replaces yours only if it was read later.
---     Nobody can change your own data: your game knows better.
+--     Nobody can change your own data: your game knows better. When it hears
+--     wrong data about you, it sends yours again with a newer time.
+--   * Data dated more than 5 minutes ahead of the realm's clock is made up or
+--     broken: it's turned away, so it can't win forever.
 --
 -- The messages are short lines of text, fields split by tabs:
 --   P <name> <time> <id>:<skill>:<max>,...   a player's professions, e.g.
@@ -27,6 +30,16 @@ local Sharing = {}
 
 -- The name our messages go under. Only addons listening for it receive them.
 Sharing.PREFIX = "IPforEVER"
+
+-- How far ahead of the realm's clock a record's time may be, in seconds.
+-- Everyone's game uses the same clock (GetServerTime), so real records are
+-- never this far ahead; such a record is made up or broken.
+Sharing.MAX_AHEAD = 300
+
+-- True for a time too far ahead of the realm's clock "now" to be real.
+local function FromTheFuture(time, now)
+    return time > now + Sharing.MAX_AHEAD
+end
 
 -- Sorts names alphabetically, ignoring upper and lower case ("anna" before "Ben").
 local function NameLess(a, b)
@@ -49,22 +62,28 @@ end
 -- The messages
 ---------------------------------------------------------------------------
 
--- The line that shares a player's professions, or nil if they were entered by hand.
-function Sharing.EncodeProfessions(name, player)
-    if not player.professionsTime then
-        return nil
-    end
+-- { [165] = { max = 150, skill = 89 }, [129] = ... } -> "129:50:75,165:89:150", the IDs in order.
+local function ProfessionsText(professions)
     local ids = {}
-    for id in pairs(player.professions or {}) do
+    for id in pairs(professions or {}) do
         table.insert(ids, id)
     end
     table.sort(ids)
     local parts = {}
     for _, id in ipairs(ids) do
-        local entry = player.professions[id]
+        local entry = professions[id]
         table.insert(parts, id .. ":" .. (entry.skill or 0) .. ":" .. entry.max)
     end
-    return "P\t" .. name .. "\t" .. player.professionsTime .. "\t" .. table.concat(parts, ",")
+    return table.concat(parts, ",")
+end
+
+-- The line that shares a player's professions. Nil if they were entered by
+-- hand, or (given the realm's clock "now") if they're dated in the future.
+function Sharing.EncodeProfessions(name, player, now)
+    if not player.professionsTime or (now and FromTheFuture(player.professionsTime, now)) then
+        return nil
+    end
+    return "P\t" .. name .. "\t" .. player.professionsTime .. "\t" .. ProfessionsText(player.professions)
 end
 
 -- The line that asks the others what they know.
@@ -124,23 +143,46 @@ end
 ---------------------------------------------------------------------------
 
 -- Takes in a player's professions that another addon sent. "me" is your own
--- name. Returns what happened:
---   "stored"   it was newer than ours (or ours were entered by hand): saved
---   "older"    we have newer data of that player: worth sending ours back
---   "same"     nothing new
---   "ignored"  not someone in our list, or it's about you (your own game knows better)
-function Sharing.Apply(players, message, me)
+-- name, "now" the realm's clock (GetServerTime). Returns what happened:
+--   "stored"     it was newer than ours (or ours were entered by hand): saved
+--   "older"      we have newer data of that player: worth sending ours back
+--   "same"       nothing new
+--   "corrected"  it's about you, and wrong: your own record now has a newer
+--                time, so send it again and it wins everywhere
+--   "future"     dated too far ahead to be real: made up or broken, so ignore it
+--   "ignored"    not someone in our list, or about you before your game has read yours
+function Sharing.Apply(players, message, me, now)
+    if FromTheFuture(message.time, now) then
+        return "future"
+    end
     local player = players[message.owner]
     if not player then
         return "ignored"
     end
     local ours = player.professionsTime
+    if ours and FromTheFuture(ours, now) then
+        ours = nil   -- saved before this check existed: any real record beats it
+    end
+
+    if message.owner == me then
+        -- About you: your own game knows best, so nothing here changes your professions.
+        if not player.professionsTime then
+            return "ignored"   -- your game hasn't read them yet: nothing to answer with
+        elseif ours and ours > message.time then
+            return "older"
+        elseif ours == message.time and ProfessionsText(player.professions) == ProfessionsText(message.professions) then
+            return "same"
+        end
+        -- Wrong data about you is going round. Yours gets a time later than
+        -- theirs (and not before now), so the others take yours instead.
+        player.professionsTime = math.max(now, message.time + 1)
+        return "corrected"
+    end
+
     if ours and ours > message.time then
         return "older"
     elseif ours and ours == message.time then
         return "same"
-    elseif message.owner == me then
-        return "ignored"
     end
     player.professions = message.professions
     player.professionsTime = message.time

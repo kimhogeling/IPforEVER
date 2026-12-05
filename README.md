@@ -231,11 +231,18 @@ Unknown profession IDs are kept but not shown.
 
 When a `P` message arrives, `Sharing.Apply` decides:
 
-1. **Newer than ours, or ours was entered by hand:** it replaces ours ("stored").
-2. **Older than ours:** ignored. We send our newer copy back, so the sender catches up ("older").
-3. **Same time as ours:** nothing new ("same").
-4. **About you:** never stored. Only your own game sets your professions.
-5. **About someone who isn't in our player list** (someone the guild roster never showed us): ignored.
+1. **Dated more than 5 minutes ahead of the realm's clock:** turned away ("future"). Everyone's game uses
+   the same clock (`GetServerTime`), so a real record is never that far ahead: it's made up or broken.
+   It isn't stored or passed on. A saved record like that (from before this rule) loses to the next real one.
+2. **Newer than ours, or ours was entered by hand:** it replaces ours ("stored").
+3. **Older than ours:** ignored. We send our newer copy back, so the sender catches up ("older").
+4. **Same time as ours:** nothing new ("same").
+5. **About you:** never stored. Only your own game sets your professions. If it's older than yours, yours
+   goes back ("older"). If it's different from yours (newer, or the same time with other professions),
+   wrong data about you is going round: your record gets a time later than theirs, and goes out again,
+   so it wins everywhere ("corrected"). If you're offline then, that happens at your next login, when the
+   others answer your `R` with what they have.
+6. **About someone who isn't in our player list** (someone the guild roster never showed us): ignored.
 
 If you change someone's professions by hand, their `professionsTime` is cleared. Their data then counts as
 entered by hand until their own data arrives again.
@@ -251,6 +258,7 @@ Logging in includes `/reload`, since the addon starts fresh then.
 | Your professions changed (a new profession, a skill-up) | your own `P` | 30 s, so a run of skill-ups becomes one message |
 | Someone else's `R` arrived | a `P` for every player still in the guild whose data came from their own game (`Sharing.AllShared`) | 2–8 s, at random |
 | A `P` older than ours arrived | our newer `P` for that player | 2–8 s, at random |
+| A wrong `P` about you arrived | your own `P`, with a newer time | 2–8 s, at random |
 
 Messages wait in an outbox (`Sharing.Queue`). While a message waits, it can still change:
 
@@ -296,6 +304,10 @@ Anna's data too. So Isabella gets Anna's professions without ever being online a
 There is no signature or password. Any guild member's addon can send data about any guild member, except
 that it can't change the receiver's own professions. That's fine for a guild of colleagues, but don't
 build anything on it that needs to be secure.
+
+Two rules keep a single made-up or broken message from sticking: records dated in the future are turned
+away, and your own game corrects wrong data about you as soon as it hears it. A fake can still show
+until then, for example while you're offline.
 
 ### Where the code is
 

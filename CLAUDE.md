@@ -86,6 +86,9 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 - Every message is 255 characters or less.
 - Newest wins (by `GetServerTime`); your own record is never overwritten by a message; hand-entered
   data is never sent.
+- Records more than `Sharing.MAX_AHEAD` (5 min) ahead of the realm clock are turned away, never stored or
+  passed on. Wrong data about you is answered with your own record, re-timed to win ("corrected").
+  Every new kind of message with a time needs the same two rules.
 
 ## Style
 

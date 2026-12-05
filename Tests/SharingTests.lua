@@ -9,6 +9,7 @@ local _, ns = ...   -- in the game: the addon's name and shared table; outside: 
 local function DefineTests(Sharing, test, expect)
 
     local LEATHERWORKING, FIRST_AID = 165, 129
+    local NOW = 1000   -- the realm's clock (GetServerTime) when a message arrives
 
     -- A player as the addon saves them. professionsTime is when their own game
     -- read their professions; nil means you entered them by hand.
@@ -35,6 +36,12 @@ local function DefineTests(Sharing, test, expect)
 
     test("EncodeProfessions shares nothing that was entered by hand", function()
         expect(Sharing.EncodeProfessions("Anna", NewPlayer({ [LEATHERWORKING] = { max = 150 } }, nil)), nil)
+    end)
+
+    test("EncodeProfessions passes on nothing dated in the future (made up or broken)", function()
+        local some = { [LEATHERWORKING] = { max = 150, skill = 89 } }
+        expect(Sharing.EncodeProfessions("Anna", NewPlayer(some, NOW + 3600), NOW), nil)
+        expect(Sharing.EncodeProfessions("Anna", NewPlayer(some, NOW - 600), NOW), "P\tAnna\t400\t165:89:150")
     end)
 
     test("A shared line reads back as the same professions", function()
@@ -78,38 +85,78 @@ local function DefineTests(Sharing, test, expect)
     test("Apply saves newer professions, and they always beat ones entered by hand", function()
         local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil) }
         local professions = { [LEATHERWORKING] = { max = 150, skill = 120 } }
-        expect(Sharing.Apply(players, Record("Anna", 100, professions), "Me"), "stored")
+        expect(Sharing.Apply(players, Record("Anna", 100, professions), "Me", NOW), "stored")
         expect(players.Anna.professions, professions)
         expect(players.Anna.professionsTime, 100)
 
         local newer = { [LEATHERWORKING] = { max = 150, skill = 121 } }
-        expect(Sharing.Apply(players, Record("Anna", 200, newer), "Me"), "stored")
+        expect(Sharing.Apply(players, Record("Anna", 200, newer), "Me", NOW), "stored")
         expect(players.Anna.professions, newer)
     end)
 
     test("Apply reports older professions, so we can send ours back", function()
         local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 121 } }, 200) }
-        expect(Sharing.Apply(players, Record("Anna", 100, {}), "Me"), "older")
+        expect(Sharing.Apply(players, Record("Anna", 100, {}), "Me", NOW), "older")
         expect(players.Anna.professionsTime, 200)   -- unchanged
     end)
 
     test("Apply with the same time is nothing new", function()
         local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 121 } }, 200) }
-        expect(Sharing.Apply(players, Record("Anna", 200, {}), "Me"), "same")
+        expect(Sharing.Apply(players, Record("Anna", 200, {}), "Me", NOW), "same")
     end)
 
     test("Apply ignores players who aren't in our list", function()
         local players = {}
-        expect(Sharing.Apply(players, Record("Stranger", 100, {}), "Me"), "ignored")
+        expect(Sharing.Apply(players, Record("Stranger", 100, {}), "Me", NOW), "ignored")
         expect(players, {})
+    end)
+
+    test("Apply turns away records dated in the future: made up or broken", function()
+        -- Everyone's game uses the realm's clock, so a real record is never 5 minutes ahead.
+        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 120 } }, 100) }
+        expect(Sharing.Apply(players, Record("Anna", NOW + 3600, {}), "Me", NOW), "future")
+        expect(players.Anna.professionsTime, 100)   -- unchanged
+        expect(Sharing.Apply(players, Record("Anna", NOW + 60, {}), "Me", NOW), "stored")   -- a minute is fine
+    end)
+
+    test("Apply replaces a saved record from the future with a real one", function()
+        -- Saved before this check existed: it would otherwise win until that time comes.
+        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 300, skill = 1 } }, NOW + 99999) }
+        local real = { [LEATHERWORKING] = { max = 150, skill = 120 } }
+        expect(Sharing.Apply(players, Record("Anna", NOW - 10, real), "Me", NOW), "stored")
+        expect(players.Anna.professions, real)
     end)
 
     test("Apply never overwrites your own professions: your game knows better", function()
         local mine = { [LEATHERWORKING] = { max = 150, skill = 89 } }
         local players = { Me = NewPlayer(mine, 100) }
-        expect(Sharing.Apply(players, Record("Me", 200, {}), "Me"), "ignored")
+        expect(Sharing.Apply(players, Record("Me", 50, {}), "Me", NOW), "older")   -- they have old data of yours
+        expect(Sharing.Apply(players, Record("Me", 100, mine), "Me", NOW), "same")  -- they have yours
         expect(players.Me.professions, mine)
-        expect(Sharing.Apply(players, Record("Me", 50, {}), "Me"), "older")   -- they have old data of yours
+        expect(players.Me.professionsTime, 100)
+    end)
+
+    test("Apply corrects wrong data about you: yours gets a newer time, to send again", function()
+        local mine = { [LEATHERWORKING] = { max = 150, skill = 89 } }
+        local wrong = { [LEATHERWORKING] = { max = 300, skill = 1 } }
+
+        local players = { Me = NewPlayer(mine, 100) }
+        expect(Sharing.Apply(players, Record("Me", 200, wrong), "Me", NOW), "corrected")
+        expect(players.Me.professions, mine)          -- still yours
+        expect(players.Me.professionsTime, NOW)       -- newer than theirs, so it wins everywhere
+
+        players = { Me = NewPlayer(mine, 100) }
+        expect(Sharing.Apply(players, Record("Me", 100, wrong), "Me", NOW), "corrected")   -- same time, other data
+
+        players = { Me = NewPlayer(mine, 100) }      -- a fake a little ahead of the clock: yours goes one second later
+        expect(Sharing.Apply(players, Record("Me", NOW + 200, wrong), "Me", NOW), "corrected")
+        expect(players.Me.professionsTime, NOW + 201)
+    end)
+
+    test("Apply can't correct data about you before your game has read yours", function()
+        local players = { Me = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil) }   -- entered by hand
+        expect(Sharing.Apply(players, Record("Me", 200, {}), "Me", NOW), "ignored")
+        expect(players.Me.professions, { [LEATHERWORKING] = { max = 75 } })
     end)
 
     test("AllShared lists the players whose professions came from their own game", function()
