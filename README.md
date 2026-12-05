@@ -91,7 +91,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `DungeonsTab.lua`, `ProfessionsTab.lua` | One page per tab |
 | `Comm.lua` | Sends and receives the shared professions over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
-| `Tests/` | A tiny test harness, the tests for `Locale.lua`, `Planner.lua`, `Professions.lua` and `Sharing.lua`, and `GuildSimulation.lua`, a guild of fake games sharing with each other |
+| `Tests/` | A tiny test harness and the tests for `Locale.lua`, `Planner.lua`, `Professions.lua` and `Sharing.lua`; `FakeGame.lua`, a fake WoW to run the whole addon on your Mac; and two tests that use it: `WindowTest.lua` (the window, in English and German) and `GuildSimulation.lua` (a guild of fake games sharing with each other) |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
 | `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
@@ -115,11 +115,20 @@ lua Tests/run.lua
 ```
 
 ```bash
+lua Tests/WindowTest.lua
+```
+
+```bash
 lua Tests/GuildSimulation.lua
 ```
 
 - **`Tests/run.lua`** tests the rules one at a time: the logic files, and that every text has its German version.
   `/ip test` runs the same tests in the game.
+- **`Tests/WindowTest.lua`** opens the window in a fake game and clicks through it like a player: both tabs,
+  entering times, dungeons and professions, tooltips, someone leaving the guild, the minimap button and
+  `/ip`. It does that in an English game and then in a German one, and fails if any English is left in the
+  German window. `lua Tests/WindowTest.lua show` also prints every text it sees, handy for proofreading
+  the German. Run it whenever you change the window or its texts.
 - **`Tests/GuildSimulation.lua`** plays out a few evenings in a guild of fake games. Each one runs the whole
   addon, and they're joined by a fake guild channel with the server's speed limit. It checks that
   professions get passed on, that made-up messages don't stick, that German and French game clients work,
@@ -127,7 +136,11 @@ lua Tests/GuildSimulation.lua
   `WRONG: <what it got>, expected <what it should be>`. Run it whenever you change sharing (`Comm.lua`,
   `Sharing.lua`, `Data.lua`). The comments at its top explain how to add a scenario.
 
-Both take under a second and end with exit code 0 when everything is fine.
+Each takes under a second and ends with exit code 0 when everything is fine.
+
+The last two run the whole addon in **`Tests/FakeGame.lua`**, a fake WoW with just enough of the game's
+functions. When the addon starts using a game function it doesn't fake yet, they stop with
+"attempt to call a nil value": add a fake for it there.
 
 Things to keep in mind:
 

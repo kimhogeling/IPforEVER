@@ -1,0 +1,257 @@
+-- Tests/WindowTest.lua
+-- Opens the addon's window in a fake game (Tests/FakeGame.lua) and clicks
+-- through it like a player: both tabs, the Everyone view, entering times,
+-- dungeons and professions by hand, tooltips, a player leaving the guild, the
+-- minimap button and the /ip commands.
+--
+-- It does all of that twice: in an English game, then in a German one. In
+-- German, everything the window, its tooltips and its messages show must be
+-- German: it fails if an English text or profession name is left.
+--
+-- Run it on your Mac (like the tests, it needs Lua: brew install lua):
+--
+--     lua Tests/WindowTest.lua         run it
+--     lua Tests/WindowTest.lua show    also print every text it sees, for example to read the German
+--
+-- It stops at the first check that fails, prints "WRONG: <what it got>,
+-- expected <what it should be>", and exits with an error. All good: "WINDOW TEST OK".
+--
+-- The checks look for the addon's own texts (L["..."], see Locale.lua), so
+-- they work in both languages. Run it whenever you change the window or its texts.
+--
+-- This file is not in the .toc, so the game never loads it.
+
+-- The addon folder, worked out from where this file is (like Tests/run.lua).
+local script = (arg and arg[0]) or ""
+local folder = script:match("^(.*)Tests[/\\]WindowTest%.lua$")
+if not folder then
+    folder = (script == "WindowTest.lua") and "../" or ""   -- started from inside Tests/
+end
+local FakeGame = dofile(folder .. "Tests/FakeGame.lua")
+local Check = FakeGame.Check
+local SHOW = arg and arg[1] == "show"
+
+local ALCHEMY, LEATHERWORKING, TAILORING, HERBALISM, MINING, SKINNING, FIRST_AID = 171, 165, 197, 182, 186, 393, 129
+
+-- What the game calls things, in each language. The addon gets these from
+-- the game; it doesn't translate them itself.
+local GAME_TEXTS = {
+    enUS = { Tailoring = "Tailoring", Cooking = "Cooking", ["First Aid"] = "First Aid", Swords = "Swords",
+             Professions = "Professions", Deadmines = "The Deadmines" },
+    deDE = { Tailoring = "Schneiderei", Cooking = "Kochkunst", ["First Aid"] = "Erste Hilfe", Swords = "Schwerter",
+             Professions = "Berufe", Deadmines = "Die Todesminen" },
+}
+
+-- What English looks like, to find it in a German window: each English text
+-- that has a different German one, split at its placeholders (%s), and each
+-- English profession name. Whole words only, so "Expert" isn't found in
+-- "Experte"; and words German uses too (like "Dungeons") don't count.
+local function EnglishPatterns(ns)
+    local german = {}
+    for _, text in pairs(ns.Locale.TRANSLATIONS.deDE) do
+        table.insert(german, text)
+    end
+    local patterns = {}
+    local function Add(part)
+        part = part:gsub("^%s+", ""):gsub("%s+$", "")
+        if not part:find("%a%a%a") then
+            return   -- too short to tell apart from German
+        end
+        local pattern = part:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+        if part:find("^%w") then pattern = "%f[%w]" .. pattern end
+        if part:find("%w$") then pattern = pattern .. "%f[%W]" end
+        for _, text in ipairs(german) do
+            if text:find(pattern) then
+                return   -- German says it the same way
+            end
+        end
+        table.insert(patterns, { part = part, pattern = pattern })
+    end
+    for english, german in pairs(ns.Locale.TRANSLATIONS.deDE) do
+        if english ~= german then
+            local split = english:gsub("%%[-+ #0-9.]*[%a%%]", "\1") .. "\1"
+            for part in split:gmatch("([^\1]*)\1") do
+                Add(part)
+            end
+        end
+    end
+    for _, profession in ipairs(ns.Professions.LIST) do
+        if profession.de ~= profession.name then
+            Add(profession.name)
+        end
+    end
+    return patterns
+end
+
+local function RunWindowTest(locale)
+    local T = GAME_TEXTS[locale]
+
+    -- The guild. Two players called Kim: only the one with your character ID is you.
+    local roster = {
+        { name = "Kim Surname", first = "Kim", level = 60, class = "MAGE", guid = "Player-93-K", locale = locale },
+        { name = "Kim Other",   first = "Kim", level = 60, class = "MAGE",    guid = "Player-93-X" },
+        { name = "Anna",        first = "Anna", level = 42, class = "DRUID",  guid = "Player-93-A" },
+        { name = "Ben",         first = "Ben", level = 60, class = "WARRIOR", guid = "Player-93-B" },
+        { name = "Carl",        first = "Carl", level = 25, class = "PRIEST", guid = "Player-93-C" },
+    }
+    local game = FakeGame.New({
+        folder = folder,
+        member = roster[1],
+        roster = roster,
+        -- Spellbook slots 2 and 3 are empty, like in the real game.
+        professions = { [1] = { T.Tailoring, 120, 150 }, [4] = { T.Cooking, 50, 75 } },
+        skillLines = { { T.Professions, true }, { T.Tailoring, false, 120, 150 },
+                       { T["First Aid"], false, 30, 75 }, { T.Swords, false, 200, 300 } },
+        dungeons = {
+            [799] = { fullName = T.Deadmines, minLevelSuggestion = 17, maxLevelSuggestion = 24 },
+            [816] = { fullName = "Stratholme", minLevelSuggestion = 58, maxLevelSuggestion = 60 },
+        },
+    })
+    local ns = game.ns
+
+    -- Every text seen along the way, to look for English in the German run.
+    local seen = {}
+    local function Look(where, texts)
+        texts = texts or game.Texts()
+        if SHOW then print("   -- " .. where) end
+        for _, text in ipairs(texts) do
+            text = FakeGame.Plain(text)
+            table.insert(seen, { where = where, text = text })
+            if SHOW then print("      " .. text:gsub("\n", "\n      ")) end
+        end
+    end
+    local function Shows(text)
+        return #game.Visible(text) > 0
+    end
+    local function Has(lines, text)
+        for _, line in ipairs(lines) do
+            if FakeGame.Plain(line):find(text, 1, true) then return true end
+        end
+        return false
+    end
+    local function ProfessionRow(id)
+        return game.Find(function(o) local p = rawget(o, "profession"); return p and p.id == id end)
+    end
+    local function Cell(day, blockID)
+        return game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end)
+    end
+    local function EveryoneRow()
+        return game.Find(function(o)
+            local text = rawget(o, "text")
+            return rawget(o, "playerName") == nil and text and FakeGame.Plain(text._text) == ns.L["Everyone"]
+        end)
+    end
+
+    print(locale == "deDE" and "In a German game" or "In an English game")
+    game.Fire("PLAYER_LOGIN")
+    game.Fire("GUILD_ROSTER_UPDATE")
+    local L = ns.L
+
+    ns.ToggleWindow()
+    Check("The window opens on the Dungeons tab", game.selectedTab, 1)
+    Check("It says nobody has entered times yet",
+        Shows(L["Nobody has times entered yet. Click a player on the left to fill in their week."]), true)
+    Look("Dungeons tab, Everyone")
+    game.Hover(Cell(4, "evening"))
+    Check("A time's tooltip says who is free", Has(game.tooltip, L["Nobody is free."]), true)
+    Look("Tooltip of Thursday 18-21", game.tooltip)
+
+    game.Click(game.Tab(2))
+    Check("The Professions tab opens", game.selectedTab, 2)
+    Check("... and is remembered for next time", ns.db.tab, 2)
+    Check("You were found by your character ID", ns.OwnPlayerKey(), "Kim Surname")
+    Check("Your Tailoring was read from the game", game.Skill("Kim Surname", TAILORING), "120/150")
+    Check("Your First Aid too, from the skill list", game.Skill("Kim Surname", FIRST_AID), "30/75")
+    Check("The other Kim got nothing", ns.db.players["Kim Other"].professions, nil)
+    Check("Everyone's view: who has which profession", Shows(L["Who has which profession"]), true)
+    Look("Professions tab, Everyone")
+
+    game.Click(game.PlayerRow("Anna"))
+    game.Click(ProfessionRow(ALCHEMY)); game.Click(ProfessionRow(ALCHEMY))
+    game.Click(ProfessionRow(LEATHERWORKING))
+    game.Click(ProfessionRow(MINING)); game.Click(ProfessionRow(MINING))
+    game.Click(ProfessionRow(MINING), "RightButton")
+    Check("Anna: two clicks on Alchemy make Journeyman", game.Skill("Anna", ALCHEMY), "hand 150")
+    Check("Anna: right-click removed Mining again", game.Skill("Anna", MINING), "-")
+    Check("Her page shows the rank by its name", Shows(L["Journeyman"]), true)
+    Look("Professions tab, Anna")
+    game.Hover(ProfessionRow(ALCHEMY))
+    Check("A profession's tooltip says how clicking works", Has(game.tooltip, L["Right-click: remove"]), true)
+    Look("Tooltip of Alchemy", game.tooltip)
+
+    game.Click(game.PlayerRow("Ben"))
+    game.Click(ProfessionRow(SKINNING)); game.Click(ProfessionRow(HERBALISM)); game.Click(ProfessionRow(MINING))
+    Check("Ben: a warning for three main professions",
+        Shows(string.format(L["Main professions: %d, but a character can only learn 2."], 3)), true)
+    Look("Professions tab, Ben")
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your own page says it's read from the game",
+        Shows(L["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."]), true)
+    Look("Professions tab, you")
+
+    game.Click(EveryoneRow())
+    Look("Professions tab, Everyone, with tips")
+
+    game.Click(game.Tab(1))
+    game.Click(game.PlayerRow("Carl"))
+    game.Click(Cell(1, "afternoon"))
+    local dungeonRow = game.Find(function(o) return rawget(o, "dungeonID") == 799 end)
+    game.Click(dungeonRow)
+    Check("Carl: a click marks Monday 14-18 free", Shows(L["free"]), true)
+    Check("Carl: a click ticks a dungeon", ns.db.players.Carl.needs[799], true)
+    Check("Carl's dungeon list has his name in its title",
+        Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Carl")), true)
+    Look("Dungeons tab, Carl")
+
+    game.Click(EveryoneRow())
+    game.Click(Cell(1, "afternoon"))
+    local when = ns.DAYS[1] .. " " .. ns.BlockLabel("afternoon")
+    Check("Everyone: picking a time shows what those players need",
+        Shows(string.format(L["What the players free on %s still need"], when)), true)
+    Look("Dungeons tab, Everyone, Monday 14-18 picked")
+
+    game.Click(game.PlayerRow("Carl"))
+    table.remove(roster, 5)          -- Carl leaves the guild while he's selected
+    game.Fire("GUILD_ROSTER_UPDATE")
+    Check("Carl left: the window goes back to Everyone", ns.UI.selectedName, nil)
+    Look("Dungeons tab after Carl left")
+
+    game.Fire("SKILL_LINES_CHANGED")
+    ns.ToggleWindow(); ns.ToggleWindow()
+    Check("Closed and opened again: still on the last tab", game.selectedTab, 1)
+
+    local tooltip = {}
+    game.minimapButton.OnTooltipShow({ AddLine = function(_, text) table.insert(tooltip, text) end })
+    Check("The minimap button's tooltip says what clicking does", Has(tooltip, L["Click to open or close the window."]), true)
+    Look("Minimap button tooltip", tooltip)
+
+    game.printed = {}
+    game.env.SlashCmdList.IPFOREVER("help")
+    game.env.SlashCmdList.IPFOREVER("minimap")
+    game.env.SlashCmdList.IPFOREVER("minimap")
+    Check("/ip help lists the commands", Has(game.printed, L["Commands:"]), true)
+    Check("/ip minimap hides and shows the button", Has(game.printed, L["Minimap button shown."]), true)
+    Look("Chat after /ip help and /ip minimap twice", game.printed)
+
+    game.printed = {}
+    game.env.SlashCmdList.IPFOREVER("test")
+    Check("/ip test: all tests pass in the game", Has(game.printed, " 0 failed."), true)
+
+    if locale ~= "enUS" then
+        local english = {}
+        for _, pattern in ipairs(EnglishPatterns(ns)) do
+            for _, item in ipairs(seen) do
+                if item.text:find(pattern.pattern) then
+                    table.insert(english, item.where .. ': "' .. pattern.part .. '" in "' .. item.text .. '"')
+                end
+            end
+        end
+        for _, line in ipairs(english) do print("   English: " .. line) end
+        Check("No English left anywhere (" .. #seen .. " texts looked at)", #english, 0)
+    end
+end
+
+RunWindowTest("enUS")
+RunWindowTest("deDE")
+print("WINDOW TEST OK")

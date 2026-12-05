@@ -19,8 +19,9 @@ Files load in the order `IPforEVER.toc` lists them, and share one table: `local 
 - **Game side:** `Data.lua` (saved data, roster, reading the game), `UI.lua` (window, player list,
   tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `Comm.lua` (addon messages), `Main.lua` (events,
   minimap button, `/ip` commands).
-- **Tests:** `Tests/Harness.lua`, one `Tests/<Name>Tests.lua` per logic file, `Tests/run.lua`, and
-  `Tests/GuildSimulation.lua` (the last two aren't in the TOC).
+- **Tests:** `Tests/Harness.lua` and one `Tests/<Name>Tests.lua` per logic file (in the TOC, for `/ip test`);
+  not in the TOC: `Tests/run.lua`, `Tests/FakeGame.lua` (a fake WoW), and the two tests that run the whole
+  addon in it, `Tests/WindowTest.lua` and `Tests/GuildSimulation.lua`.
 
 Put new logic in a logic file, not in the game side, so it can be tested. A new logic file needs three
 entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`).
@@ -28,10 +29,15 @@ entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`
 ## Workflow
 
 1. **Tests first.** Write or change the test, see it fail, then change the code.
-2. `lua Tests/run.lua` must pass (exit code 0), and so must `lua Tests/GuildSimulation.lua`: fake games
-   running the whole addon, sharing over a fake guild channel. It fakes every WoW function the addon
-   calls; when the addon starts calling a new one, add a fake for it in `NewGame`. A sharing change needs
-   a scenario there too.
+2. All three must pass (exit code 0):
+   - `lua Tests/run.lua`: the unit tests and the translation checks.
+   - `lua Tests/WindowTest.lua`: clicks through the window in English and German; fails on English left
+     in the German window. A new screen or text needs a step or check there too.
+   - `lua Tests/GuildSimulation.lua`: fake games sharing over a fake guild channel. A sharing change needs
+     a scenario there too.
+
+   Both of the last two run in `Tests/FakeGame.lua`. When the addon starts calling a WoW function it
+   doesn't fake yet, add a fake there.
 3. `luac -p <file>` on every changed `.lua` file.
 4. No accidental globals. This lists every global the code sets:
 
@@ -98,7 +104,8 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 - Comments explain *why*, in plain English, for readers learning Lua and the WoW API.
 - **Every text the player sees goes through `L["English text"]`** and gets a German line in `Locale.lua`
   (window, tooltips, minimap button, `/ip` messages). Write the text itself inside `L[...]`, never a variable:
-  `lua Tests/run.lua` reads the code to check every text has German, and that no German line is unused.
+  `lua Tests/run.lua` reads the code to check every text has German, and that no German line is unused;
+  `lua Tests/WindowTest.lua` checks the German window shows no English.
   Sentences with values use `string.format(L["...%s..."], ...)`; keep the placeholders in the same order in
   German (Lua 5.1 can't reorder them; a test checks). German uses "du". `/ip test` output stays English.
 - Keep the README in step with changes to features, commands, files, or sharing.

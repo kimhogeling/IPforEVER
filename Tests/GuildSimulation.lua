@@ -18,9 +18,9 @@
 -- This file is not in the .toc, so the game never loads it.
 --
 -- How it works:
---   * NewGame builds one player's game: fake versions of the WoW functions the
---     addon calls (CreateFrame, GetGuildRosterInfo, C_ChatInfo.SendAddonMessage,
---     ...), then loads the addon's files into it, in .toc order, like the game.
+--   * NewGame builds one player's game with Tests/FakeGame.lua: fake versions of
+--     the WoW functions the addon calls, then the addon's files loaded into it,
+--     in .toc order, like the game.
 --   * A message one game sends arrives at every game that is online, like the
 --     guild's addon channel. The fake server refuses more than ten messages from
 --     one player in ten seconds, like the real one.
@@ -31,7 +31,7 @@
 -- LogOut, Run, and Check(what, actual, expected) at the end of the file.
 
 ---------------------------------------------------------------------------
--- Where the addon is, and Lua version differences
+-- Where the addon is
 ---------------------------------------------------------------------------
 
 -- The addon folder, worked out from where this file is (like Tests/run.lua).
@@ -40,16 +40,8 @@ local folder = script:match("^(.*)Tests[/\\]GuildSimulation%.lua$")
 if not folder then
     folder = (script == "GuildSimulation.lua") and "../" or ""   -- started from inside Tests/
 end
-
--- Lua 5.1 (like the game) and newer Lua differ in two places used here.
-local unpack = table.unpack or unpack
-local function LoadInto(path, env)
-    local chunk = assert(loadfile(path, "t", env))   -- newer Lua: env is the file's globals
-    if setfenv then
-        setfenv(chunk, env)                          -- Lua 5.1: set them this way instead
-    end
-    return chunk
-end
+local FakeGame = dofile(folder .. "Tests/FakeGame.lua")   -- the fake WoW each player's game runs in
+local Check = FakeGame.Check
 
 math.randomseed(42)   -- the addons wait random times: the same ones on every run
 
@@ -74,195 +66,46 @@ local online = {}                 -- the games online right now, by player name
 local saved = {}                  -- each player's saved data (IPforEVERDB) while logged out
 local stats = { sent = 0, throttled = 0, worstWindow = 0 }
 
----------------------------------------------------------------------------
--- One fake game
----------------------------------------------------------------------------
+-- The guild's addon channel: a message reaches every game online, the
+-- sender's too. Like the real server, it refuses more than ten messages from
+-- one player in ten seconds.
+local function SendToGuild(game, prefix, text, channel)
+    local results = game.env.Enum.SendAddonMessageResult
+    local recent = 0
+    for _, t in ipairs(game.sentTimes) do
+        if now - t < 10 then recent = recent + 1 end
+    end
+    if recent >= 10 then
+        stats.throttled = stats.throttled + 1
+        return results.AddonMessageThrottle
+    end
+    table.insert(game.sentTimes, now)
+    stats.worstWindow = math.max(stats.worstWindow, recent + 1)
+    stats.sent = stats.sent + 1
+    for _, other in pairs(online) do
+        other.Fire("CHAT_MSG_ADDON", prefix, text, channel, game.member.first)
+    end
+    return results.Success
+end
 
--- member: their ROSTER line.
+-- One player's game (see Tests/FakeGame.lua), with the addon loaded.
 -- professions: what their game reports, { { "Leatherworking", 89, 150 }, ... }
 --   (name in the game's language, skill, max). Change it to skill up.
 -- gameNames: what C_TradeSkillUI.GetTradeSkillDisplayName answers,
 --   { [skill line] = name }; nil for a game that can't say.
 local function NewGame(member, professions, gameNames)
-    local game = { member = member, profs = professions, names = gameNames,
-                   frames = {}, tickers = {}, sentTimes = {} }
-    -- The addon's globals live here; anything not faked comes from plain Lua (_G).
-    local env = setmetatable({}, { __index = _G })
-    game.env = env
-
-    -- Frames, font strings and textures: they remember text, visibility and
-    -- scripts. Any method not written out here does nothing.
-    local Methods = {}
-    local MT = { __index = function(_, key) return Methods[key] or function() end end }
-    local function New(kind, parent)
-        local o = setmetatable({ _kind = kind, _shown = true, _scripts = {}, _text = "", _h = 1,
-                                 _events = {}, _parent = parent }, MT)
-        table.insert(game.frames, o)
-        return o
-    end
-    function Methods:Show()
-        if not self._shown then
-            self._shown = true
-            if self._scripts.OnShow then self._scripts.OnShow(self) end
-        end
-    end
-    function Methods:Hide() self._shown = false end
-    function Methods:SetShown(show) if show then self:Show() else self:Hide() end end
-    function Methods:IsShown() return self._shown end
-    function Methods:IsVisible()
-        local parent = rawget(self, "_parent")
-        return self._shown and (not parent or parent:IsVisible())
-    end
-    function Methods:SetScript(name, fn) self._scripts[name] = fn end
-    function Methods:CreateFontString() return New("FontString", self) end
-    function Methods:CreateTexture() return New("Texture", self) end
-    function Methods:SetText(text) self._text = text or "" end
-    function Methods:GetText() return self._text end
-    function Methods:GetStringHeight() return 12 end
-    function Methods:SetHeight(h) self._h = h end
-    function Methods:SetSize(_, h) self._h = h end
-    function Methods:GetHeight() return self._h end
-    function Methods:SetID(id) self._id = id end
-    function Methods:GetID() return self._id end
-    function Methods:RegisterEvent(event) self._events[event] = true end
-    function Methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-
-    env.CreateFrame = function(kind, name, parent, template)
-        local o = New(kind, parent)
-        if template == "UIPanelScrollFrameTemplate" then
-            o.ScrollBar = New("Slider", o)
-        end
-        if name then
-            env[name] = o   -- named frames are globals in the game too
-        end
-        return o
-    end
-    env.UIParent = New("Frame")
-    env.UISpecialFrames = {}
-    env.GameTooltip = New("GameTooltip")
-    env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 0, b = 1 } end })
-    env.ChatTypeInfo = { GUILD = { r = 0, g = 1, b = 0 } }
-    env.Ambiguate = function(name) return (name:gsub("%-.*", "")) end
-    env.PanelTemplates_SetTab = function() end
-    env.PanelTemplates_SetNumTabs = function() end
-    env.PanelTemplates_TabResize = function() end
-    env.PlaySound = function() end
-    env.SlashCmdList = {}
-    env.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-    env.LibStub = function()
-        return { NewDataObject = function(_, _, t) return t end,
-                 Register = function() end, Hide = function() end, Show = function() end }
-    end
-
-    -- You, your guild, and your game's language.
-    env.IsInGuild = function() return true end
-    env.GetGuildInfo = function() return "IPforEVER" end
-    env.C_GuildInfo = { GuildRoster = function() end }
-    env.GetNumGuildMembers = function() return #ROSTER end
-    env.GetGuildRosterInfo = function(i)
-        local m = ROSTER[i]   -- name 1st, level 4th, online 9th, class 11th, character ID 17th
-        return m.name, nil, nil, m.level, nil, nil, nil, nil, online[m.name] ~= nil, nil, m.class,
-            nil, nil, nil, nil, nil, m.guid
-    end
-    env.UnitName = function() return member.first end
-    env.UnitGUID = function() return member.guid end
-    env.UnitLevel = function() return member.level end
-    env.UnitClass = function() return "Class", member.class end
-    env.GetLocale = function() return member.locale or "enUS" end
-
-    -- Your professions. 8000 stands for the wrong skill line IDs WoW Forever reports.
-    env.GetProfessions = function()
-        local indexes = {}
-        for i = 1, #game.profs do indexes[i] = i end
-        return unpack(indexes)
-    end
-    env.GetProfessionInfo = function(i)
-        local p = game.profs[i]
-        return p[1], "icon", p[2], p[3], nil, nil, 8000, 0
-    end
-    env.GetNumSkillLines = function() return 0 end
-    env.GetSkillLineInfo = function() end
-    if gameNames then
-        env.C_TradeSkillUI = { GetTradeSkillDisplayName = function(id) return gameNames[id] end }
-    end
-    env.C_LFGList = { GetAvailableActivities = function() return {} end, GetActivityInfoTable = function() end }
-
-    -- Time, timers, and the guild's addon channel.
-    env.GetTime = function() return now end
-    env.GetServerTime = function() return SERVER_START + math.floor(now) end
-    env.C_Timer = {
-        NewTicker = function(interval, fn)
-            table.insert(game.tickers, { interval = interval, fn = fn, due = now + interval })
-        end,
-    }
-    env.Enum = { SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3 } }
-    env.C_ChatInfo = {
-        RegisterAddonMessagePrefix = function() end,
-        SendAddonMessage = function(prefix, text, channel)
-            assert(#text <= 255, "message too long: " .. text)
-            -- The server's limit: about ten messages in ten seconds from one player.
-            local recent = 0
-            for _, t in ipairs(game.sentTimes) do
-                if now - t < 10 then recent = recent + 1 end
-            end
-            if recent >= 10 then
-                stats.throttled = stats.throttled + 1
-                return env.Enum.SendAddonMessageResult.AddonMessageThrottle
-            end
-            table.insert(game.sentTimes, now)
-            stats.worstWindow = math.max(stats.worstWindow, recent + 1)
-            stats.sent = stats.sent + 1
-            for _, other in pairs(online) do   -- everyone online in the guild, the sender included
-                other.Fire("CHAT_MSG_ADDON", prefix, text, channel, member.first)
-            end
-            return env.Enum.SendAddonMessageResult.Success
-        end,
-    }
-
-    -- Sends a game event to every frame that registered for it.
-    function game.Fire(event, ...)
-        for _, o in ipairs(game.frames) do
-            if o._events[event] and o._scripts.OnEvent then
-                o._scripts.OnEvent(o, event, ...)
-            end
-        end
-    end
-    -- The first frame for which test(frame) is true.
-    function game.Find(test)
-        for _, o in ipairs(game.frames) do
-            if test(o) then return o end
-        end
-    end
-    -- The visible texts that contain "word", without color codes.
-    function game.Visible(word)
-        local found = {}
-        for _, o in ipairs(game.frames) do
-            if o._kind == "FontString" and o:IsVisible() then
-                local plain = o._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-                if plain:find(word, 1, true) then
-                    table.insert(found, plain)
-                end
-            end
-        end
-        return found
-    end
-    -- Clicks something (a tab, a player row, ...).
-    function game.Click(frame)
-        frame._scripts.OnClick(frame, "LeftButton")
-    end
-    -- The row of a player in the window's list.
-    function game.PlayerRow(name)
-        return game.Find(function(o) return rawget(o, "playerName") == name end)
-    end
-
-    -- Load the addon, like the game: every file in the .toc, in order, all
-    -- sharing one table (ns). The libraries are faked above (LibStub).
-    game.ns = {}
-    for line in io.lines(folder .. "IPforEVER.toc") do
-        if line:match("%.lua$") and not line:match("^Libs/") then
-            LoadInto(folder .. line, env)("IPforEVER", game.ns)
-        end
-    end
+    local game = FakeGame.New({
+        folder = folder,
+        member = member,
+        roster = ROSTER,
+        isOnline = function(name) return online[name] ~= nil end,
+        professions = professions,
+        gameNames = gameNames,
+        getTime = function() return now end,
+        serverTime = function() return SERVER_START + math.floor(now) end,
+        send = SendToGuild,
+    })
+    game.names = gameNames
     return game
 end
 
@@ -309,24 +152,7 @@ end
 -- What "game" knows of a player's profession: "89/150" (from their game),
 -- "hand 75" (entered by hand), or "-" (nothing).
 local function Skill(game, owner, id)
-    local player = game.ns.db.players[owner]
-    local entry = player and player.professions and player.professions[id]
-    if not entry then
-        return "-"
-    end
-    return entry.skill and (entry.skill .. "/" .. entry.max) or ("hand " .. entry.max)
-end
-
--- Prints one check, and stops everything at the first one that's wrong.
-local function Check(what, actual, expected)
-    local _, accents = what:gsub("[\128-\191]", "")   -- letters like ö take two bytes, but one column
-    local padding = string.rep(" ", math.max(1, 63 - (#what - accents)))
-    if actual == expected then
-        print(what .. padding .. "ok")
-    else
-        print(what .. padding .. "WRONG: " .. tostring(actual) .. ", expected " .. tostring(expected))
-        os.exit(1)
-    end
+    return game.Skill(owner, id)
 end
 
 ---------------------------------------------------------------------------
