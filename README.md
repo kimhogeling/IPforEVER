@@ -64,7 +64,19 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Tests/` | A tiny test harness and the tests for `Planner.lua` and `Professions.lua` |
 | `Libs/` | Embedded libraries (see below) |
 
-Run the tests on a Mac (needs Lua: `brew install lua`):
+### Set your editor to Lua 5.1
+
+WoW addons run on **Lua 5.1**, in every WoW version, Forever included. Tell your editor so, and it warns you
+about newer Lua features that would break in the game:
+
+- **IntelliJ and other JetBrains IDEs:** when the bar "Choose the Lua dialect for this project" appears, pick **Lua 5.1**.
+- **VS Code** with the Lua extension (LuaLS): add `"Lua.runtime.version": "Lua 5.1"` to your settings.
+
+Editor settings aren't shared through git (`.idea/` and `.vscode/` are ignored), so everyone sets this once.
+
+### Run the tests
+
+On a Mac (needs Lua: `brew install lua`):
 
 ```bash
 lua Tests/run.lua
@@ -72,7 +84,7 @@ lua Tests/run.lua
 
 Things to keep in mind:
 
-- **Lua version:** WoW runs Lua 5.1. Keep tested code to plain Lua that behaves the same in 5.1 and newer versions.
+- **Lua version:** Homebrew installs a newer Lua than the game's 5.1 to run the tests. Keep the code to plain Lua that behaves the same in both.
 - **Where data is saved:** in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`. The game writes it when you log out or `/reload`.
 - **Renaming the folder:** the saved file is named after the addon folder. Rename the folder only while the game is closed, and move that file along with it.
 
