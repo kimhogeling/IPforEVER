@@ -1,0 +1,244 @@
+-- Tests/PlannerTests.lua
+-- Tests for Planner.lua. Each test builds its own small example data,
+-- calls a Planner function and checks the answer with expect(actual, expected).
+--
+-- Run them in the game with /gdp test, or outside it with Tests/run.lua.
+
+local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
+
+local function DefineTests(Planner, test, expect)
+
+    -- A player as the addon saves them. Tests only fill in what they need.
+    local function NewPlayer(fields)
+        fields = fields or {}
+        return {
+            class = fields.class or "WARRIOR",
+            level = fields.level or 60,
+            slots = fields.slots or {},
+            needs = fields.needs or {},
+        }
+    end
+
+    local BLOCKS = { { id = "afternoon" }, { id = "evening" }, { id = "late" } }
+
+    local DEADMINES = { id = 799, name = "Deadmines", minLevel = 17, maxLevel = 24 }
+    local WAILING   = { id = 796, name = "Wailing Caverns", minLevel = 17, maxLevel = 24 }
+    local STRAT     = { id = 816, name = "Stratholme", minLevel = 58, maxLevel = 60 }
+
+    ---------------------------------------------------------------------------
+    -- When players are free
+    ---------------------------------------------------------------------------
+
+    test("SlotKey joins day and time block", function()
+        expect(Planner.SlotKey(4, "evening"), "4:evening")
+    end)
+
+    test("ToggleSlot marks a free time, and a second click clears it", function()
+        local player = NewPlayer()
+        expect(Planner.ToggleSlot(player, 4, "evening"), true)
+        expect(Planner.IsFree(player, 4, "evening"), true)
+
+        expect(Planner.ToggleSlot(player, 4, "evening"), false)
+        expect(Planner.IsFree(player, 4, "evening"), false)
+    end)
+
+    test("A cleared time is removed, so the saved file stays small", function()
+        local player = NewPlayer()
+        Planner.ToggleSlot(player, 4, "evening")
+        Planner.ToggleSlot(player, 4, "evening")
+        expect(player.slots, {})
+    end)
+
+    test("FreePlayers lists who is free at a time, sorted by name", function()
+        local players = {
+            Zed  = NewPlayer({ slots = { ["4:evening"] = true } }),
+            anna = NewPlayer({ slots = { ["4:evening"] = true, ["5:late"] = true } }),
+            Ben  = NewPlayer({ slots = { ["5:late"] = true } }),
+        }
+        expect(Planner.FreePlayers(players, 4, "evening"), { "anna", "Zed" })
+        expect(Planner.FreePlayers(players, 1, "afternoon"), {})
+    end)
+
+    test("BestSlots puts the times with the most free players first", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true, ["6:afternoon"] = true } }),
+            Ben  = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Carl = NewPlayer({ slots = { ["4:evening"] = true, ["6:afternoon"] = true } }),
+        }
+        expect(Planner.BestSlots(players, 7, BLOCKS), {
+            { day = 4, blockID = "evening",   names = { "Anna", "Ben", "Carl" } },
+            { day = 6, blockID = "afternoon", names = { "Anna", "Carl" } },
+        })
+    end)
+
+    test("BestSlots breaks ties by day, then by time of day", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["5:late"] = true, ["2:late"] = true, ["2:afternoon"] = true } }),
+        }
+        local best = Planner.BestSlots(players, 7, BLOCKS)
+        expect(#best, 3)
+        expect({ best[1].day, best[1].blockID }, { 2, "afternoon" })
+        expect({ best[2].day, best[2].blockID }, { 2, "late" })
+        expect({ best[3].day, best[3].blockID }, { 5, "late" })
+    end)
+
+    test("BestSlots is empty when nobody has entered a time", function()
+        expect(Planner.BestSlots({ Anna = NewPlayer() }, 7, BLOCKS), {})
+    end)
+
+    ---------------------------------------------------------------------------
+    -- Dungeons players still need
+    ---------------------------------------------------------------------------
+
+    test("ToggleNeed marks a dungeon as needed, and a second click clears it", function()
+        local player = NewPlayer()
+        expect(Planner.ToggleNeed(player, 799), true)
+        expect(Planner.Needs(player, 799), true)
+
+        expect(Planner.ToggleNeed(player, 799), false)
+        expect(Planner.Needs(player, 799), false)
+        expect(player.needs, {})
+    end)
+
+    test("RankDungeons counts only the players it is given", function()
+        local players = {
+            Anna = NewPlayer({ needs = { [799] = true, [816] = true } }),
+            Ben  = NewPlayer({ needs = { [799] = true } }),
+            Carl = NewPlayer({ needs = { [816] = true } }),
+        }
+        local ranked = Planner.RankDungeons(players, { "Anna", "Ben" }, { DEADMINES, WAILING, STRAT })
+        expect(ranked, {
+            { dungeon = DEADMINES, names = { "Anna", "Ben" } },
+            { dungeon = STRAT,     names = { "Anna" } },
+        })
+    end)
+
+    test("RankDungeons breaks ties by level, then by name", function()
+        local players = {
+            Anna = NewPlayer({ needs = { [816] = true, [799] = true, [796] = true } }),
+        }
+        local ranked = Planner.RankDungeons(players, { "Anna" }, { STRAT, WAILING, DEADMINES })
+        expect(#ranked, 3)
+        expect(ranked[1].dungeon.name, "Deadmines")
+        expect(ranked[2].dungeon.name, "Wailing Caverns")
+        expect(ranked[3].dungeon.name, "Stratholme")
+    end)
+
+    test("RankDungeons leaves out dungeons nobody needs, and unknown names", function()
+        local players = { Anna = NewPlayer() }
+        expect(Planner.RankDungeons(players, { "Anna", "Nobody" }, { DEADMINES }), {})
+    end)
+
+    ---------------------------------------------------------------------------
+    -- Players from the guild roster
+    ---------------------------------------------------------------------------
+
+    test("MergeRoster adds new guild members with empty plans", function()
+        local players = {}
+        Planner.MergeRoster(players, { { name = "Anna-Realm", class = "PRIEST", level = 24 } })
+        expect(players, {
+            ["Anna-Realm"] = { class = "PRIEST", level = 24, slots = {}, needs = {}, inGuild = true },
+        })
+    end)
+
+    test("MergeRoster updates level and class but keeps what you entered", function()
+        local players = {
+            Anna = NewPlayer({ class = "PRIEST", level = 20,
+                               slots = { ["4:evening"] = true }, needs = { [799] = true } }),
+        }
+        Planner.MergeRoster(players, { { name = "Anna", class = "PRIEST", level = 25 } })
+        expect(players.Anna.level, 25)
+        expect(players.Anna.slots, { ["4:evening"] = true })
+        expect(players.Anna.needs, { [799] = true })
+    end)
+
+    test("MergeRoster keeps players who left, with their plans, but marks them as gone", function()
+        local players = { Ben = NewPlayer({ slots = { ["4:evening"] = true } }) }
+        Planner.MergeRoster(players, { { name = "Anna", class = "MAGE", level = 30 } })
+        expect(players.Ben.inGuild, false)
+        expect(players.Ben.slots, { ["4:evening"] = true })
+        expect(players.Anna.inGuild, true)
+    end)
+
+    test("MergeRoster marks players as back when they are in the roster again", function()
+        local players = { Ben = NewPlayer() }
+        players.Ben.inGuild = false
+        Planner.MergeRoster(players, { { name = "Ben", class = "MAGE", level = 30 } })
+        expect(players.Ben.inGuild, true)
+    end)
+
+    test("MergeRoster with an empty roster changes nothing", function()
+        -- An empty roster means "not loaded yet", not "everyone left".
+        local players = { Ben = NewPlayer() }
+        Planner.MergeRoster(players, {})
+        expect(players.Ben.inGuild, nil)
+    end)
+
+    test("Players who left are not listed and don't count as free", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Ben  = NewPlayer({ slots = { ["4:evening"] = true } }),
+        }
+        players.Ben.inGuild = false
+        expect(Planner.SortedNames(players), { "Anna" })
+        expect(Planner.FreePlayers(players, 4, "evening"), { "Anna" })
+        expect(Planner.InGuild(players.Anna), true)
+        expect(Planner.InGuild(players.Ben), false)
+    end)
+
+    test("SortedNames sorts players by name, ignoring upper and lower case", function()
+        local players = { Zed = NewPlayer(), anna = NewPlayer(), Ben = NewPlayer() }
+        expect(Planner.SortedNames(players), { "anna", "Ben", "Zed" })
+    end)
+
+    ---------------------------------------------------------------------------
+    -- The dungeon list from the Group Finder
+    ---------------------------------------------------------------------------
+
+    test("BuildDungeonList reads names and level ranges, sorted by level", function()
+        local infos = {
+            [816] = { fullName = "Stratholme - Main Gate", shortName = "Stratholme (Main Gate)",
+                      minLevelSuggestion = 58, maxLevelSuggestion = 60 },
+            [799] = { fullName = "Deadmines", shortName = "",
+                      minLevelSuggestion = 17, maxLevelSuggestion = 24 },
+        }
+        local list = Planner.BuildDungeonList({ 816, 799 }, function(id) return infos[id] end)
+        expect(list, {
+            { id = 799, name = "Deadmines", minLevel = 17, maxLevel = 24 },
+            { id = 816, name = "Stratholme (Main Gate)", minLevel = 58, maxLevel = 60 },
+        })
+    end)
+
+    test("BuildDungeonList skips unknown and repeated dungeons", function()
+        local infos = { [799] = { fullName = "Deadmines", minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
+        local list = Planner.BuildDungeonList({ 799, 12345, 799 }, function(id) return infos[id] end)
+        expect(#list, 1)
+        expect(list[1].name, "Deadmines")
+    end)
+
+    test("BuildDungeonList copes with no dungeons at all", function()
+        expect(Planner.BuildDungeonList(nil, function() end), {})
+    end)
+
+    test("LevelRangeText shows a dungeon's levels", function()
+        expect(Planner.LevelRangeText({ minLevel = 17, maxLevel = 24 }), "17-24")
+        expect(Planner.LevelRangeText({ minLevel = 60, maxLevel = 60 }), "60")
+        expect(Planner.LevelRangeText({ minLevel = 55, maxLevel = 0 }), "55+")
+        expect(Planner.LevelRangeText({ minLevel = 0, maxLevel = 0 }), "")
+    end)
+
+    test("LevelFits checks a level against a dungeon's range", function()
+        expect(Planner.LevelFits(20, DEADMINES), true)
+        expect(Planner.LevelFits(17, DEADMINES), true)
+        expect(Planner.LevelFits(24, DEADMINES), true)
+        expect(Planner.LevelFits(16, DEADMINES), false)
+        expect(Planner.LevelFits(25, DEADMINES), false)
+        expect(Planner.LevelFits(1, { minLevel = 0, maxLevel = 0 }), true)
+        expect(Planner.LevelFits(nil, DEADMINES), true)   -- level unknown: don't grey it out
+    end)
+end
+
+if ns then
+    ns.DefinePlannerTests = DefineTests
+end
+return DefineTests
