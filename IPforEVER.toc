@@ -10,7 +10,7 @@ Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
 Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua
 Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
 
-# The logic (no game functions), and its tests (/ipf test).
+# The logic (no game functions), and its tests (/ip test).
 Planner.lua
 Professions.lua
 Tests/Harness.lua

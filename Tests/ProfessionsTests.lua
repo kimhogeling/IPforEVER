@@ -1,7 +1,7 @@
 -- Tests/ProfessionsTests.lua
 -- Tests for Professions.lua: the profession list, ranks, and who has what.
 --
--- Run them in the game with /ipf test, or outside it with Tests/run.lua.
+-- Run them in the game with /ip test, or outside it with Tests/run.lua.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
 

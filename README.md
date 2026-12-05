@@ -42,12 +42,11 @@ To update, run `git pull` in that folder (or download the zip again), then `/rel
 
 | Command | What it does |
 | --- | --- |
-| `/ipf` | Open or close the window (the minimap button does the same) |
-| `/ipf minimap` | Hide or show the minimap button |
-| `/ipf test` | Run the addon's tests in the game |
+| `/ip` | Open or close the window (the minimap button does the same) |
+| `/ip minimap` | Hide or show the minimap button |
+| `/ip test` | Run the addon's tests in the game |
 
-`/ipforever` works as well, and so does `/gdp`, the command from when the addon was still called
-Guild Dungeon Planner.
+`/ipf` and `/ipforever` work the same way, in case another addon ever takes `/ip`.
 
 ## Development
 

@@ -2,7 +2,7 @@
 -- Tests for Planner.lua. Each test builds its own small example data,
 -- calls a Planner function and checks the answer with expect(actual, expected).
 --
--- Run them in the game with /ipf test, or outside it with Tests/run.lua.
+-- Run them in the game with /ip test, or outside it with Tests/run.lua.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
 

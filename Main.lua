@@ -1,5 +1,5 @@
 -- Main.lua
--- Startup, the minimap button and the /ipf commands.
+-- Startup, the minimap button and the /ip commands.
 
 local _, ns = ...
 local LDB = LibStub("LibDataBroker-1.1")
@@ -35,7 +35,7 @@ local function ToggleMinimapButton()
     settings.hide = not settings.hide
     if settings.hide then
         LDBIcon:Hide("IPforEVER")
-        ns.Say("Minimap button hidden. Type /ipf minimap to show it again.")
+        ns.Say("Minimap button hidden. Type /ip minimap to show it again.")
     else
         LDBIcon:Show("IPforEVER")
         ns.Say("Minimap button shown.")
@@ -79,13 +79,13 @@ end)
 -- Slash commands
 ---------------------------------------------------------------------------
 
--- /ipf           open or close the window
--- /ipf minimap   hide or show the minimap button
--- /ipf test      run the addon's tests (see the Tests folder)
--- /gdp, the addon's old command, still works the same way.
-SLASH_IPFOREVER1 = "/ipf"
-SLASH_IPFOREVER2 = "/ipforever"
-SLASH_IPFOREVER3 = "/gdp"
+-- /ip            open or close the window
+-- /ip minimap    hide or show the minimap button
+-- /ip test       run the addon's tests (see the Tests folder)
+-- /ipf and /ipforever do the same, in case another addon ever takes /ip.
+SLASH_IPFOREVER1 = "/ip"
+SLASH_IPFOREVER2 = "/ipf"
+SLASH_IPFOREVER3 = "/ipforever"
 SlashCmdList["IPFOREVER"] = function(msg)
     local command = strtrim(msg):lower()
 
@@ -100,8 +100,8 @@ SlashCmdList["IPFOREVER"] = function(msg)
         }, ns.Say)
     else
         ns.Say("Commands:")
-        ns.Say("/ipf - open or close the window")
-        ns.Say("/ipf minimap - hide or show the minimap button")
-        ns.Say("/ipf test - run the addon's tests")
+        ns.Say("/ip - open or close the window")
+        ns.Say("/ip minimap - hide or show the minimap button")
+        ns.Say("/ip test - run the addon's tests")
     end
 end

@@ -1,7 +1,7 @@
 -- Planner.lua
 -- The planner's thinking: who is free when, which dungeons people still need,
 -- and what fits best. There are no windows and no game functions in here, so
--- Tests/PlannerTests.lua can check all of it, in the game (/ipf test) or
+-- Tests/PlannerTests.lua can check all of it, in the game (/ip test) or
 -- outside it (Tests/run.lua).
 --
 -- A player, as saved in IPforEVERDB.players["Name"]:

@@ -1,5 +1,5 @@
 -- Tests/Harness.lua
--- A tiny test runner. It works in the game (/ipf test) and outside it
+-- A tiny test runner. It works in the game (/ip test) and outside it
 -- (lua Tests/run.lua), because it only uses plain Lua.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
