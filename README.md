@@ -27,8 +27,9 @@ the German window.
 ### Professions
 
 - Your characters fill themselves in from the game whenever you play them, and are shared with the guild.
-- Pick a player to see their professions and skills, as their own IPforEVER shared them. There's nothing
-  to click: only a player's own game knows their professions.
+- Pick a player to see the professions they have, with their skills, as their own IPforEVER shared them.
+  There's nothing to click: only a player's own game knows their professions. Your own page lists every
+  profession, also the ones you don't have.
 - **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
 
 ![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)

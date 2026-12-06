@@ -192,6 +192,8 @@ local function RunWindowTest(locale)
     Check("... so they stay as they are: only her own game knows them", ns.db.players.Anna.professions, nil)
     Check("... and no count of her main professions: nobody knows it",
         Shows(string.format(L["Main professions (crafting and gathering): %d of 2."], 0)), false)
+    Check("... and no list of professions at all",
+        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " " .. tostring(Shows(L["Crafting"])), "false false")
     Look("Professions tab, Anna")
 
     -- Ben's arrive from his own game: Alchemy, Mining and Tailoring, one main profession too many.
@@ -201,15 +203,32 @@ local function RunWindowTest(locale)
         Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Ben", L["just now"])), true)
     Check("... and warns about three main professions",
         Shows(string.format(L["Main professions: %d, but a character can only learn 2."], 3)), true)
+    Check("His list has only his professions",
+        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " " .. tostring(ProfessionRow(MINING):IsVisible())
+        .. " " .. tostring(ProfessionRow(HERBALISM):IsVisible()), "true true false")
+    Check("... under their headings, and no heading without any",
+        tostring(Shows(L["Gathering"])) .. " " .. tostring(Shows(L["Secondary skills"])), "true false")
     Look("Professions tab, Ben")
+
+    -- Carl's game shares that he has no professions at all.
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "P\tCarl\t1796000000\t", "GUILD", "Carl")
+    game.Click(game.PlayerRow("Carl"))
+    Check("Carl shared that he has none: his page says so",
+        Shows(string.format(L["%s has no professions yet."], "Carl")), true)
+    Check("... with no list, and no count",
+        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " "
+        .. tostring(Shows(string.format(L["Main professions (crafting and gathering): %d of 2."], 0))), "false false")
+    Look("Professions tab, Carl")
 
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your own page says it's read from the game",
         Shows(L["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."]), true)
+    Check("... and lists every profession, also the ones you don't have", ProfessionRow(HERBALISM):IsVisible(), true)
     Look("Professions tab, you")
 
     game.Click(EveryoneRow())
-    Check("Everyone: a tip that nobody gathers for Ben's Alchemy",
+    Check("Everyone: every profession is listed", ProfessionRow(HERBALISM):IsVisible(), true)
+    Check("... with a tip that nobody gathers for Ben's Alchemy",
         Shows(string.format(L["%s (%s) needs %s, which nobody has yet."], ProfessionName(ALCHEMY), "Ben", ProfessionName(HERBALISM))), true)
     Look("Professions tab, Everyone, with tips")
 

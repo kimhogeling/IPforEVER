@@ -84,6 +84,7 @@ Locale.TRANSLATIONS.deDE = {
     ["Shared by %s's own IPforEVER, %s."] = "Von %s selbst geteilt (über IPforEVER), %s.",
     ["One of your characters: read from the game when you play %s."] =
         "Einer deiner Charaktere: Die Berufe kommen aus dem Spiel, sobald du mit %s spielst.",
+    ["%s has no professions yet."] = "%s hat noch keine Berufe.",
     ["If %s installs IPforEVER, their own professions arrive by themselves."] =
         "Wenn %s IPforEVER installiert, kommen die Berufe von selbst.",
     ["Main professions: %d, but a character can only learn 2."] =

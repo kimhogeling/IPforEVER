@@ -2,7 +2,8 @@
 -- The Professions tab: who has which profession, and who gathers for whom.
 --
 -- For one player: their professions and skills. Nothing here can be clicked:
--- each player's own game reads them, and their IPforEVER shares them.
+-- each player's own game reads them, and their IPforEVER shares them. Your own
+-- page lists every profession; anyone else's only the ones they have.
 -- For Everyone: every profession with who has it, and tips about what the
 -- guild is missing.
 
@@ -172,6 +173,12 @@ end
 -- The text above the list
 ---------------------------------------------------------------------------
 
+-- True when we know a player's professions: their game read them (even if
+-- that found none), or they were entered by hand for one of your characters.
+local function KnowsProfessions(player)
+    return player.professionsTime ~= nil or next(player.professions or {}) ~= nil
+end
+
 local function PlayerNoteText(name)
     local player = ns.db.players[name]
     local lines = {}
@@ -187,7 +194,10 @@ local function PlayerNoteText(name)
         table.insert(lines, string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], UI.ShortName(name)))
     end
     -- The count only means something when we know their professions.
-    if not player.professionsTime and next(player.professions or {}) == nil then
+    if not KnowsProfessions(player) then
+        return table.concat(lines, "\n")
+    elseif next(player.professions or {}) == nil then
+        table.insert(lines, string.format(L["%s has no professions yet."], UI.ShortName(name)))
         return table.concat(lines, "\n")
     end
     local count = Professions.MainCount(player)
@@ -259,49 +269,61 @@ function page:Refresh()
         y = y + note:GetStringHeight() + 8
     end
 
+    -- Everyone and your own page list every profession; anyone else's page
+    -- only the ones they have (nothing at all if we don't know theirs).
+    local listAll = not player or selectedName == ns.OwnPlayerKey()
+
     local lastKind = nil
+    for _, heading in pairs(headings) do
+        heading:Hide()
+    end
     for i, entry in ipairs(overview) do
         local profession = entry.profession
         local row = rows[i]
+        local listed = listAll or Professions.Of(player, profession.id) ~= nil
+        row:SetShown(listed)
 
-        -- A heading where a new kind of profession starts.
-        if profession.kind ~= lastKind then
-            lastKind = profession.kind
-            local heading = headings[profession.kind]
-            heading:ClearAllPoints()
-            heading:SetPoint("TOPLEFT", 2, -(y + 6))
-            y = y + 24
-        end
-
-        row.name:SetText(ns.ProfessionName(profession))
-        row.link:SetText(LinkText(profession))
-
-        local height
-        if player then
-            -- One player: their skill (or rank) in each profession.
-            local mine = Professions.Of(player, profession.id)
-            ShowAsHeld(row, mine ~= nil)
-            row.level:SetText(mine and LevelText(mine) or "")
-            row.level:Show()
-            row.names:Hide()
-            height = ROW_H
-        else
-            -- Everyone: who has it, the highest skill first.
-            ShowAsHeld(row, #entry.names > 0)
-            row.level:Hide()
-            if #entry.names > 0 then
-                row.names:SetText(HoldersText(entry.names, profession.id))
-            else
-                row.names:SetText("|cff808080" .. L["Nobody yet"] .. "|r")
+        if listed then
+            -- A heading where a new kind of profession starts.
+            if profession.kind ~= lastKind then
+                lastKind = profession.kind
+                local heading = headings[profession.kind]
+                heading:ClearAllPoints()
+                heading:SetPoint("TOPLEFT", 2, -(y + 6))
+                heading:Show()
+                y = y + 24
             end
-            row.names:Show()
-            height = NAMES_TOP + math.max(row.names:GetStringHeight(), 12) + 6
-        end
 
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -y)
-        row:SetHeight(height)
-        y = y + height
+            row.name:SetText(ns.ProfessionName(profession))
+            row.link:SetText(LinkText(profession))
+
+            local height
+            if player then
+                -- One player: their skill (or rank) in each profession.
+                local mine = Professions.Of(player, profession.id)
+                ShowAsHeld(row, mine ~= nil)
+                row.level:SetText(mine and LevelText(mine) or "")
+                row.level:Show()
+                row.names:Hide()
+                height = ROW_H
+            else
+                -- Everyone: who has it, the highest skill first.
+                ShowAsHeld(row, #entry.names > 0)
+                row.level:Hide()
+                if #entry.names > 0 then
+                    row.names:SetText(HoldersText(entry.names, profession.id))
+                else
+                    row.names:SetText("|cff808080" .. L["Nobody yet"] .. "|r")
+                end
+                row.names:Show()
+                height = NAMES_TOP + math.max(row.names:GetStringHeight(), 12) + 6
+            end
+
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, -y)
+            row:SetHeight(height)
+            y = y + height
+        end
     end
 
     UI.SetContentHeight(scroll, content, y)
