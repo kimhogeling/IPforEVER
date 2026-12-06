@@ -34,6 +34,8 @@ the German window.
 
 ![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
 
+![The Professions tab in German on a player's own page (Halsin Pierog): a note that it's read from the game and shared, the count of main professions, and every profession, with the skill in the ones the player has](docs/professions-player.webp)
+
 ### Wishes
 
 - On your own page, shift-click an item into the box (from your bags, chat or a profession window), or type
