@@ -128,15 +128,26 @@ function FakeGame.New(options)
         if game.focus == self then return end
         local before = game.focus
         game.focus = self
-        if before then before._selected = false; Run(before, "OnEditFocusLost") end
-        Run(self, "OnEditFocusGained")
+        if before then before._selected = false; Run(before, "OnEditFocusLost", "extra") end
+        -- The game passes focus handlers more than the box (seen in the game: 0.6.1 broke on
+        -- self.HighlightText as the handler). "extra" stands for that.
+        Run(self, "OnEditFocusGained", "extra")
     end
     function Methods:ClearFocus()
         if game.focus ~= self then return end
         game.focus, self._selected = nil, false
-        Run(self, "OnEditFocusLost")
+        Run(self, "OnEditFocusLost", "extra")
     end
-    function Methods:HighlightText() self._selected = true end
+    -- Selects text in an edit box: all of it without arguments. Like the game, it
+    -- refuses arguments that aren't positions.
+    function Methods:HighlightText(start, stop)
+        for i, value in ipairs({ start or 0, stop or 0 }) do
+            if type(value) ~= "number" or value % 1 ~= 0 or math.abs(value) > 2147483647 then
+                error("bad argument #" .. (i + 1) .. " to 'HighlightText' - Usage: self:HighlightText([start, stop])", 2)
+            end
+        end
+        self._selected = start == nil
+    end
     -- Frame levels: a frame is drawn (and clicked) above its parent, and above lower levels.
     function Methods:GetFrameLevel()
         local level, parent = rawget(self, "_level"), rawget(self, "_parent")

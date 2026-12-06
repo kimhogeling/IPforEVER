@@ -95,7 +95,12 @@ countBox:SetScript("OnTextChanged", function(self)
 end)
 
 -- Clicking into the box selects the number, so what you type replaces it.
-countBox:HookScript("OnEditFocusGained", countBox.HighlightText)
+-- A function of our own, not countBox.HighlightText itself: the game passes
+-- the handler more than the box, and HighlightText would take that extra
+-- value as the position to start selecting at (a Lua error in 0.6.1).
+countBox:HookScript("OnEditFocusGained", function(self)
+    self:HighlightText()
+end)
 
 local addButton = CreateFrame("Button", nil, adder, "UIPanelButtonTemplate")
 addButton:SetSize(110, 22)
@@ -128,8 +133,12 @@ end
 addButton:SetScript("OnClick", AddWish)
 itemBox:SetScript("OnEnterPressed", AddWish)
 countBox:SetScript("OnEnterPressed", AddWish)
-itemBox:SetScript("OnEscapePressed", itemBox.ClearFocus)
-countBox:SetScript("OnEscapePressed", countBox.ClearFocus)
+-- Escape stops typing. Wrapped for the same reason as HighlightText above.
+local function StopTyping(self)
+    self:ClearFocus()
+end
+itemBox:SetScript("OnEscapePressed", StopTyping)
+countBox:SetScript("OnEscapePressed", StopTyping)
 itemBox:SetScript("OnTabPressed", function() countBox:SetFocus() end)
 countBox:SetScript("OnTabPressed", function() itemBox:SetFocus() end)
 

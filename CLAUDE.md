@@ -80,6 +80,9 @@ docs don't always apply.
   hook it with `hooksecurefunc`, never replace it.
 - **New events:** register ones that may not exist on Forever with `pcall(frame.RegisterEvent, frame, "X")`:
   the game refuses unknown events with an error.
+- **Script handlers get more than the frame.** Never pass a widget method as a handler
+  (`SetScript("OnEditFocusGained", box.HighlightText)`): the extra values land in its optional arguments.
+  Write `function(self) self:HighlightText() end`. That broke 0.6.1 with a Lua error.
 - **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
 - **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
   directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
