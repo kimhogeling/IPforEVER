@@ -77,7 +77,9 @@ docs don't always apply.
 - **Items:** `GetItemInfo`, `GetItemInfoInstant` and `GetItemCount` are only under `C_Item`. The name is nil
   until the game has seen the item: `ns.ItemInfo` asks the server, and `GET_ITEM_INFO_RECEIVED` follows.
 - **Shift-clicked links** go through `ChatFrameUtil.InsertLink` (older clients: `ChatEdit_InsertLink`):
-  hook it with `hooksecurefunc`, never replace it.
+  hook it with `hooksecurefunc`, never replace it. A hook can't tell the game it took the link, so for a stack
+  in the bags the game also opens `StackSplitFrame`, which takes the number keys: close it a frame later
+  (`C_Timer.After(0, ...)`), like Auctionator does.
 - **New events:** register ones that may not exist on Forever with `pcall(frame.RegisterEvent, frame, "X")`:
   the game refuses unknown events with an error.
 - **Script handlers get more than the frame.** Never pass a widget method as a handler

@@ -148,6 +148,19 @@ countBox:SetScript("OnTabPressed", function() itemBox:SetFocus() end)
 -- the game's own, without changing what the game does.
 -- Some game versions call it ChatFrameUtil.InsertLink, older ones
 -- ChatEdit_InsertLink: listen to whichever there is.
+--
+-- Listening can't tell the game we took the link. So for a stack in your
+-- bags, the game also opens its popup to split the stack, and that popup takes
+-- the number keys: you couldn't type how many you wish for. We close it right
+-- after it opens (next frame), like Auctionator does with its search box.
+-- (Replacing the game's function instead, to say "taken", causes errors in the
+-- game's own code: Auctionator's notes say so.)
+local function CloseStackSplit()
+    if StackSplitFrame and StackSplitFrame:IsShown() then
+        StackSplitFrame:Hide()
+    end
+end
+
 local function OnInsertLink(...)
     if not itemBox:HasFocus() then
         return
@@ -156,6 +169,7 @@ local function OnInsertLink(...)
         local text = select(i, ...)
         if type(text) == "string" and text:find("item:%d+") then
             itemBox:SetText(text)
+            C_Timer.After(0, CloseStackSplit)
             return
         end
     end

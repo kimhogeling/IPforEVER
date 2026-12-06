@@ -61,6 +61,7 @@ function FakeGame.New(options)
         frames = {},         -- every frame, font string and texture the addon made
         tickers = {},        -- C_Timer.NewTicker timers: { interval, fn, due }
         sentTimes = {},      -- when this game sent addon messages (for the speed limit)
+        later = {},          -- C_Timer.After timers: { due, fn }; see game.NextFrame
         printed = {},        -- what the addon printed in chat
         tooltip = {},        -- the lines of the tooltip shown last
         selectedTab = nil,   -- the tab PanelTemplates_SetTab selected
@@ -202,6 +203,10 @@ function FakeGame.New(options)
     end
     -- Shift-clicking an item calls this to put its link in the chat box (see game.ShiftClickItem).
     env.ChatFrameUtil = { InsertLink = function() return false end }
+    -- The popup that splits a stack in your bags. While it's open, it takes the
+    -- number keys you type (seen in the game: see game.Type).
+    env.StackSplitFrame = New("Frame")
+    env.StackSplitFrame:Hide()
     env.print = function(...)
         local parts = {}
         for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
@@ -323,6 +328,9 @@ function FakeGame.New(options)
         NewTicker = function(interval, fn)
             table.insert(game.tickers, { interval = interval, fn = fn, due = Now() + interval })
         end,
+        After = function(delay, fn)
+            table.insert(game.later, { due = Now() + delay, fn = fn })
+        end,
     }
     env.Enum = { SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3 } }
     env.C_ChatInfo = {
@@ -371,13 +379,32 @@ function FakeGame.New(options)
         return game.Find(function(o) return rawget(o, "playerName") == name and o:IsVisible() end)
     end
     -- Shift-clicks an item in your bags: the game offers its link to whatever
-    -- takes links (the chat box, or an addon's box that has the focus).
-    function game.ShiftClickItem(id)
-        env.ChatFrameUtil.InsertLink(game.ItemLink(id))
+    -- takes links (the chat box, or an addon's box that has the focus). If
+    -- nothing says it took it, and it's a stack ("stack" more than 1), the game
+    -- opens the popup to split the stack. Addons can't say they took it: they
+    -- can only listen in (hooksecurefunc).
+    function game.ShiftClickItem(id, stack)
+        local taken = env.ChatFrameUtil.InsertLink(game.ItemLink(id))
+        if not taken and (stack or 1) > 1 then
+            env.StackSplitFrame:Show()
+        end
+    end
+    -- The game draws the next frame: timers from C_Timer.After(0, ...) run.
+    function game.NextFrame()
+        local due = {}
+        for i = #game.later, 1, -1 do
+            if game.later[i].due <= Now() then
+                table.insert(due, 1, table.remove(game.later, i))
+            end
+        end
+        for _, timer in ipairs(due) do timer.fn() end
     end
     -- Clicks into an edit box and types: replaces the text if it's selected, adds to it if not.
     function game.Type(box, keys)
         box:SetFocus()
+        if env.StackSplitFrame:IsShown() then
+            return   -- the stack-split popup takes the keys: the box gets nothing
+        end
         box._text = box._selected and keys or (box._text .. keys)
         box._selected = false
         Run(box, "OnTextChanged", true)   -- true: you typed it
