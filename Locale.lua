@@ -50,6 +50,8 @@ Locale.TRANSLATIONS.deDE = {
         "Noch niemand hat Zeiten eingetragen. Klicke links auf einen Spieler, um die Woche auszufüllen.",
     ["Click the times %s can usually play, and tick the dungeons they still need."] =
         "Klicke die Zeiten an, zu denen %s meistens spielen kann, und hake die Dungeons ab, die noch fehlen.",
+    ["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."] =
+        "Klicke die Zeiten an, zu denen du meistens spielen kannst, und hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
     ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
     ["What the players free on %s still need"] = "Was die am %s freien Spieler noch brauchen",
     ["What everyone still needs"] = "Was alle noch brauchen",

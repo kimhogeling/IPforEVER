@@ -202,7 +202,22 @@ local function RunWindowTest(locale)
     Check("Carl: a click ticks a dungeon", ns.db.players.Carl.needs[799], true)
     Check("Carl's dungeon list has his name in its title",
         Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Carl")), true)
+    Check("Carl: what you enter for him stays here (not shared)", ns.db.players.Carl.slotsTime, nil)
     Look("Dungeons tab, Carl")
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    game.Click(Cell(4, "evening"))
+    Check("Your own week says the guild sees it",
+        Shows(L["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."]), true)
+    Check("What you enter for yourself gets a time, to be shared", ns.db.players["Kim Surname"].slotsTime, 1796000000)
+    Look("Dungeons tab, you")
+
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "T\tAnna\t1796000000\tevening=4", "GUILD", "Anna")
+    game.Click(game.PlayerRow("Anna"))
+    Check("Anna's shared week says where it came from",
+        Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Anna", L["just now"])), true)
+    Check("... and her Thursday evening is free", ns.db.players.Anna.slots["4:evening"], true)
+    Look("Dungeons tab, Anna (shared by her)")
 
     game.Click(EveryoneRow())
     game.Click(Cell(1, "afternoon"))

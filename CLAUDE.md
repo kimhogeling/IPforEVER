@@ -84,20 +84,24 @@ docs don't always apply.
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `professionsTime` set means "read by the player's own game, shareable"; nil means entered by hand.
-  Hand changes must clear it.
+- `professionsTime`, `slotsTime` and `needsTime` set means "from the player themselves, shareable"; nil
+  means entered by hand for someone else. Hand changes for others must clear them (`Sharing.Entered`).
+- `yourCharacters`: your account's characters, played since 0.5 (`ns.IsYours`). What you enter for them
+  is yours to share.
 
 ## Sharing
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Never change what `P` or `R` mean: older versions would misread them. Add a new letter instead.
+- Three kinds of records (`P` professions, `T` free times, `N` dungeons still needed) and the request `R`.
+  Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
+  in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
 - Every message is 255 characters or less.
-- Newest wins (by `GetServerTime`); your own record is never overwritten by a message; hand-entered
-  data is never sent.
+- Newest wins (by `GetServerTime`), each kind by its own time; your own record is never overwritten by a
+  message (except free times and dungeons on a computer that has none of yours yet); hand-entered data
+  for others is never sent.
 - Records more than `Sharing.MAX_AHEAD` (5 min) ahead of the realm clock are turned away, never stored or
   passed on. Wrong data about you is answered with your own record, re-timed to win ("corrected").
-  Every new kind of message with a time needs the same two rules.
 
 ## Style
 

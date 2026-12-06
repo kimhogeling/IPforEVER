@@ -2,12 +2,14 @@
 -- The Dungeons tab: the week at the top, the dungeons below.
 --
 -- For one player: click the times they can usually play, and tick the
--- dungeons they still need.
+-- dungeons they still need. Yours are shared with the guild (Comm.lua); what
+-- you enter for others stays on your computer until their own arrives.
 -- For Everyone: the week counts who is free when; click a time to see who is
 -- free then and what they still need.
 
 local _, ns = ...
 local Planner = ns.Planner
+local Sharing = ns.Sharing
 local UI = ns.UI
 local L = ns.L   -- texts in your game's language (Locale.lua)
 
@@ -65,6 +67,7 @@ end
 local function OnCellClick(cell)
     if UI.selectedName then
         Planner.ToggleSlot(ns.db.players[UI.selectedName], cell.day, cell.blockID)
+        ns.Entered(UI.selectedName, "T")   -- yours are shared with the guild (Comm.lua)
     elseif selectedSlot and selectedSlot.day == cell.day and selectedSlot.blockID == cell.blockID then
         selectedSlot = nil
     else
@@ -204,6 +207,7 @@ local function GetDungeonRow(index)
         row:SetScript("OnClick", function(self)
             if UI.selectedName and self.dungeonID then
                 Planner.ToggleNeed(ns.db.players[UI.selectedName], self.dungeonID)
+                ns.Entered(UI.selectedName, "N")
                 ns.RefreshWindow()
             end
         end)
@@ -240,10 +244,27 @@ local function RefreshGrid()
     end
 end
 
+-- What the line under the grid says for one player: how to fill in their
+-- week, and whether the guild sees it.
+local function PlayerInfoText(name)
+    local player = ns.db.players[name]
+    if ns.IsYours(name) then
+        return L["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."]
+    end
+    local shared = math.max(player.slotsTime or 0, player.needsTime or 0)
+    if shared > 0 then
+        -- Shared by their own addon: how long ago they last changed it.
+        local age = Sharing.AgeText(GetServerTime() - shared, L)
+        return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age)
+            .. "|r " .. L["Changes you make here only last until they share again."]
+    end
+    return string.format(L["Click the times %s can usually play, and tick the dungeons they still need."],
+        UI.ShortName(name))
+end
+
 local function RefreshInfo()
     if UI.selectedName then
-        info:SetText(string.format(L["Click the times %s can usually play, and tick the dungeons they still need."],
-            UI.ShortName(UI.selectedName)))
+        info:SetText(PlayerInfoText(UI.selectedName))
     elseif selectedSlot then
         local when = SlotText(selectedSlot.day, selectedSlot.blockID)
         local names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID)

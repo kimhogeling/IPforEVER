@@ -5,15 +5,21 @@
 -- outside the game too (see Tests/SharingTests.lua). Comm.lua does the
 -- actual sending and receiving in the game.
 --
+-- Three kinds of records are shared, each with a time of its own:
+--   P  a player's professions, as their own game read them   (professions, professionsTime)
+--   T  the times a player can usually play                   (slots, slotsTime)
+--   N  the dungeons a player still needs                     (needs, needsTime)
+--
 -- How it works:
 --   * Each player's own game reads their professions (Data.lua) and shares
---     them, with the time they were read. Professions you entered by hand
---     for someone are never shared: only the player's own game knows for sure.
---   * Every addon keeps the newest professions it has seen of everyone, and
+--     them, with the time they were read. Free times and dungeons are shared
+--     when you enter them for yourself (Sharing.Entered). What you enter by
+--     hand for someone else is never shared: only they know for sure.
+--   * Every addon keeps the newest records it has seen of everyone, and
 --     passes them on. So you get Anna's even if you never play at the same
 --     time as her: anyone who was online with her can pass hers on to you.
---   * Newest wins: a player's data replaces yours only if it was read later.
---     Nobody can change your own data: your game knows better. When it hears
+--   * Newest wins: a player's record replaces yours only if it is newer.
+--     Nobody can change your own data: you know better. When your addon hears
 --     wrong data about you, it sends yours again with a newer time.
 --   * Data dated more than 5 minutes ahead of the realm's clock is made up or
 --     broken: it's turned away, so it can't win forever.
@@ -21,6 +27,11 @@
 -- The messages are short lines of text, fields split by tabs:
 --   P <name> <time> <id>:<skill>:<max>,...   a player's professions, e.g.
 --                                            "P	Halsin Pierog	1796000000	129:50:75,165:89:150"
+--   T <name> <time> <block>=<days>;...       when a player is usually free, e.g. Tuesday and
+--                                            Thursday evenings, Friday late:
+--                                            "T	Halsin Pierog	1796000000	evening=24;late=5"
+--   N <name> <time> <dungeon>,...            the dungeons a player still needs (Group Finder IDs):
+--                                            "N	Halsin Pierog	1796000000	799,1982"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
 
@@ -35,6 +46,9 @@ Sharing.PREFIX = "IPforEVER"
 -- Everyone's game uses the same clock (GetServerTime), so real records are
 -- never this far ahead; such a record is made up or broken.
 Sharing.MAX_AHEAD = 300
+
+-- The most one addon message can carry.
+local MAX_LENGTH = 255
 
 -- True for a time too far ahead of the realm's clock "now" to be real.
 local function FromTheFuture(time, now)
@@ -58,8 +72,21 @@ local function WholeNumber(text)
     return tonumber(text)
 end
 
+-- Splits "a,b,c" at sep into { "a", "b", "c" }. "" gives {}.
+local function Split(text, sep)
+    local parts = {}
+    if text == "" then
+        return parts
+    end
+    for part in (text .. sep):gmatch("([^" .. sep .. "]*)" .. sep) do
+        table.insert(parts, part)
+    end
+    return parts
+end
+
 ---------------------------------------------------------------------------
--- The messages
+-- What each kind of record carries, as text and back
+-- Each Read returns nil if anything is off, so a broken message does no harm.
 ---------------------------------------------------------------------------
 
 -- { [165] = { max = 150, skill = 89 }, [129] = ... } -> "129:50:75,165:89:150", the IDs in order.
@@ -77,13 +104,121 @@ local function ProfessionsText(professions)
     return table.concat(parts, ",")
 end
 
--- The line that shares a player's professions. Nil if they were entered by
--- hand, or (given the realm's clock "now") if they're dated in the future.
-function Sharing.EncodeProfessions(name, player, now)
-    if not player.professionsTime or (now and FromTheFuture(player.professionsTime, now)) then
+-- "165:89:150,129:50:75" -> { [165] = { max = 150, skill = 89 }, ... }
+local function ReadProfessions(text)
+    local professions = {}
+    local parts = Split(text, ",")
+    if #parts > 20 then
+        return nil   -- far more than this game has: not ours
+    end
+    for _, part in ipairs(parts) do
+        local idText, skillText, maxText = part:match("^(%d+):(%d+):(%d+)$")
+        local id, skill, max = WholeNumber(idText), WholeNumber(skillText), WholeNumber(maxText)
+        if not (id and skill and max) or skill > max then
+            return nil
+        end
+        professions[id] = { max = max, skill = skill }
+    end
+    return professions
+end
+
+-- { ["2:evening"] = true, ["4:evening"] = true, ["5:late"] = true } -> "evening=24;late=5":
+-- for each time block (A to Z), the days it's free (Monday = 1).
+local function SlotsText(slots)
+    local daysOf = {}
+    for key in pairs(slots or {}) do
+        local day, blockID = key:match("^([1-7]):([%w_]+)$")
+        if day then
+            daysOf[blockID] = daysOf[blockID] or {}
+            table.insert(daysOf[blockID], day)
+        end
+    end
+    local blockIDs = {}
+    for blockID, days in pairs(daysOf) do
+        table.sort(days)
+        table.insert(blockIDs, blockID)
+    end
+    table.sort(blockIDs)
+    local parts = {}
+    for _, blockID in ipairs(blockIDs) do
+        table.insert(parts, blockID .. "=" .. table.concat(daysOf[blockID]))
+    end
+    return table.concat(parts, ";")
+end
+
+-- "evening=24;late=5" -> { ["2:evening"] = true, ["4:evening"] = true, ["5:late"] = true }
+local function ReadSlots(text)
+    local slots = {}
+    local parts = Split(text, ";")
+    if #parts > 20 then
         return nil
     end
-    return "P\t" .. name .. "\t" .. player.professionsTime .. "\t" .. ProfessionsText(player.professions)
+    for _, part in ipairs(parts) do
+        local blockID, days = part:match("^([%w_]+)=([1-7]+)$")
+        if not blockID then
+            return nil
+        end
+        for day in days:gmatch("%d") do
+            slots[day .. ":" .. blockID] = true
+        end
+    end
+    return slots
+end
+
+-- { [1982] = true, [799] = true } -> "799,1982", smallest first.
+local function NeedsText(needs)
+    local ids = {}
+    for id in pairs(needs or {}) do
+        table.insert(ids, id)
+    end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+
+-- "799,1982" -> { [799] = true, [1982] = true }
+local function ReadNeeds(text)
+    local needs = {}
+    local parts = Split(text, ",")
+    if #parts > 60 then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local id = WholeNumber(part)
+        if not id then
+            return nil
+        end
+        needs[id] = true
+    end
+    return needs
+end
+
+-- Where each kind lives in a saved player, and how it's written.
+-- fromGame: your own game reads it, so nobody else can tell you yours.
+local KINDS = {
+    P = { data = "professions", time = "professionsTime", Text = ProfessionsText, Read = ReadProfessions, fromGame = true },
+    T = { data = "slots",       time = "slotsTime",       Text = SlotsText,       Read = ReadSlots },
+    N = { data = "needs",       time = "needsTime",       Text = NeedsText,       Read = ReadNeeds },
+}
+local KIND_ORDER = { "P", "T", "N" }
+
+---------------------------------------------------------------------------
+-- The messages
+---------------------------------------------------------------------------
+
+-- The line that shares a player's record of one kind ("P", "T" or "N"), and the
+-- record's time. Nil if it was entered by hand, if (given the realm's clock
+-- "now") it's dated in the future, or if it's too long for one message.
+function Sharing.Encode(kind, name, player, now)
+    local info = KINDS[kind]
+    local time = player[info.time]
+    if not time or (now and FromTheFuture(time, now)) then
+        return nil
+    end
+    local text = kind .. "\t" .. name .. "\t" .. time .. "\t" .. info.Text(player[info.data])
+    if #text > MAX_LENGTH then
+        return nil
+    end
+    return text, time
 end
 
 -- The line that asks the others what they know.
@@ -91,43 +226,21 @@ function Sharing.EncodeRequest(id)
     return "R\t" .. id
 end
 
--- "165:89:150,129:50:75" -> { [165] = { max = 150, skill = 89 }, ... }, or nil if anything is off.
-local function DecodeProfessions(text)
-    local professions = {}
-    if text == "" then
-        return professions
-    end
-    local count = 0
-    for part in (text .. ","):gmatch("([^,]*),") do
-        local idText, skillText, maxText = part:match("^(%d+):(%d+):(%d+)$")
-        local id, skill, max = WholeNumber(idText), WholeNumber(skillText), WholeNumber(maxText)
-        if not (id and skill and max) or skill > max then
-            return nil
-        end
-        count = count + 1
-        if count > 20 then
-            return nil   -- far more than this game has: not ours
-        end
-        professions[id] = { max = max, skill = skill }
-    end
-    return professions
-end
-
 -- Reads a line another addon sent. Returns
---   { kind = "P", owner = "Anna", time = 1796000000, professions = { ... } }
+--   { kind = "P", owner = "Anna", time = 1796000000, data = { professions } }   (or "T", "N")
 --   { kind = "R", id = "4711" }
 -- or nil for anything broken or unknown, so a bad message can't do harm.
 function Sharing.Decode(text)
-    if type(text) ~= "string" or #text > 255 then
+    if type(text) ~= "string" or #text > MAX_LENGTH then
         return nil
     end
     local kind, rest = text:match("^(%a)\t(.*)$")
-    if kind == "P" then
+    if KINDS[kind] then
         local owner, timeText, list = rest:match("^([^\t]+)\t([^\t]+)\t([^\t]*)$")
         local time = WholeNumber(timeText)
-        local professions = list and DecodeProfessions(list)
-        if owner and time and professions then
-            return { kind = "P", owner = owner, time = time, professions = professions }
+        local data = list and KINDS[kind].Read(list)
+        if owner and time and data then
+            return { kind = kind, owner = owner, time = time, data = data }
         end
     elseif kind == "R" then
         local id = rest:match("^(%w+)$")
@@ -142,64 +255,109 @@ end
 -- Which data wins
 ---------------------------------------------------------------------------
 
--- Takes in a player's professions that another addon sent. "me" is your own
+-- Takes in a player's record that another addon sent. "me" is your own
 -- name, "now" the realm's clock (GetServerTime). Returns what happened:
---   "stored"     it was newer than ours (or ours were entered by hand): saved
---   "older"      we have newer data of that player: worth sending ours back
+--   "stored"     it was newer than ours (or ours was entered by hand): saved
+--   "older"      we have a newer record of that player: worth sending ours back
 --   "same"       nothing new
 --   "corrected"  it's about you, and wrong: your own record now has a newer
 --                time, so send it again and it wins everywhere
 --   "future"     dated too far ahead to be real: made up or broken, so ignore it
---   "ignored"    not someone in our list, or about you before your game has read yours
+--   "ignored"    not someone in our list, or professions about you before your game has read yours
 function Sharing.Apply(players, message, me, now)
+    local info = KINDS[message.kind]
     if FromTheFuture(message.time, now) then
         return "future"
     end
     local player = players[message.owner]
-    if not player then
+    if not info or not player then
         return "ignored"
     end
-    local ours = player.professionsTime
+    local ours = player[info.time]
     if ours and FromTheFuture(ours, now) then
         ours = nil   -- saved before this check existed: any real record beats it
     end
 
-    if message.owner == me then
-        -- About you: your own game knows best, so nothing here changes your professions.
-        if not player.professionsTime then
-            return "ignored"   -- your game hasn't read them yet: nothing to answer with
-        elseif ours and ours > message.time then
+    if message.owner == me and player[info.time] then
+        -- About you: you know best, so nothing here changes your own record.
+        if ours and ours > message.time then
             return "older"
-        elseif ours == message.time and ProfessionsText(player.professions) == ProfessionsText(message.professions) then
+        elseif ours == message.time and info.Text(player[info.data]) == info.Text(message.data) then
             return "same"
         end
         -- Wrong data about you is going round. Yours gets a time later than
         -- theirs (and not before now), so the others take yours instead.
-        player.professionsTime = math.max(now, message.time + 1)
+        player[info.time] = math.max(now, message.time + 1)
         return "corrected"
+    elseif message.owner == me and info.fromGame then
+        return "ignored"   -- your game hasn't read them yet: it will, and nothing else knows better
     end
+    -- Anyone else's (or your free times and dungeons, when this computer has
+    -- none of yours, like a new computer: the guild's copy is all there is).
 
     if ours and ours > message.time then
         return "older"
     elseif ours and ours == message.time then
         return "same"
     end
-    player.professions = message.professions
-    player.professionsTime = message.time
+    player[info.data] = message.data
+    player[info.time] = message.time
     return "stored"
 end
 
--- The names of the guild members whose professions came from their own game,
--- A to Z: everything we can pass on.
+-- Every record we can pass on: those that came from the player themselves,
+-- of guild members, A to Z by name, then professions, times, dungeons:
+--   { { kind = "P", name = "Anna" }, { kind = "T", name = "Anna" }, ... }
 function Sharing.AllShared(players)
     local names = {}
     for name, player in pairs(players) do
-        if player.professionsTime and player.inGuild ~= false then
+        if player.inGuild ~= false then
             table.insert(names, name)
         end
     end
     table.sort(names, NameLess)
-    return names
+    local records = {}
+    for _, name in ipairs(names) do
+        for _, kind in ipairs(KIND_ORDER) do
+            if players[name][KINDS[kind].time] then
+                table.insert(records, { kind = kind, name = name })
+            end
+        end
+    end
+    return records
+end
+
+---------------------------------------------------------------------------
+-- Entering free times and dungeons in the window
+---------------------------------------------------------------------------
+
+-- Call after changing a player's free times ("T") or dungeons ("N") in the window.
+-- isYours: the player is you (or another of your characters). Then it gets a
+-- time, later than its last one, so it's shared and wins. Otherwise it's
+-- entered by hand: not shared, and replaced when their own record arrives.
+function Sharing.Entered(player, kind, isYours, now)
+    local field = KINDS[kind].time
+    if isYours then
+        player[field] = math.max(now, (player[field] or 0) + 1)
+    else
+        player[field] = nil
+    end
+end
+
+-- Your own free times and dungeons, entered before they were shared, have no
+-- time yet: give them one, so they're shared. Empty ones stay without: there's
+-- nothing to share, and they mustn't wipe out what others entered for you.
+-- Returns true if anything changed.
+function Sharing.ClaimOldEntries(player, now)
+    local changed = false
+    for _, kind in ipairs(KIND_ORDER) do
+        local info = KINDS[kind]
+        if not info.fromGame and not player[info.time] and next(player[info.data] or {}) ~= nil then
+            player[info.time] = now
+            changed = true
+        end
+    end
+    return changed
 end
 
 ---------------------------------------------------------------------------
@@ -208,7 +366,7 @@ end
 -- line and Comm.lua sends one at a time. Each one has a time ("at") before
 -- which it may not go: answers wait a moment, so if another guild member
 -- answers first, we can drop ours (see Heard).
---   message: { owner = "Anna", time = 1796000000, text = "P\t..." }, or { text = "R\t..." }
+--   message: { kind = "P", owner = "Anna", time = 1796000000, text = "P\t..." }, or { text = "R\t..." }
 ---------------------------------------------------------------------------
 
 function Sharing.NewOutbox()
@@ -216,12 +374,12 @@ function Sharing.NewOutbox()
 end
 
 -- Puts a message in line, to go at time "at" or later. A player's record
--- replaces an older one of theirs that is still waiting (and goes at the
--- earlier of the two times); an older record than the waiting one is dropped.
+-- replaces an older one of the same kind that is still waiting (and goes at
+-- the earlier of the two times); an older record than the waiting one is dropped.
 function Sharing.Queue(outbox, message, at)
     if message.owner then
         for _, waiting in ipairs(outbox) do
-            if waiting.owner == message.owner then
+            if waiting.kind == message.kind and waiting.owner == message.owner then
                 if message.time >= waiting.time then
                     waiting.time, waiting.text = message.time, message.text
                     waiting.at = math.min(waiting.at, at)
@@ -230,15 +388,16 @@ function Sharing.Queue(outbox, message, at)
             end
         end
     end
-    table.insert(outbox, { owner = message.owner, time = message.time, text = message.text, at = at })
+    table.insert(outbox, { kind = message.kind, owner = message.owner, time = message.time,
+                           text = message.text, at = at })
 end
 
--- Someone else just sent a player's record: ours isn't needed any more,
--- unless ours is newer.
-function Sharing.Heard(outbox, owner, time)
+-- Someone else just sent a player's record of this kind: ours isn't needed
+-- any more, unless ours is newer.
+function Sharing.Heard(outbox, kind, owner, time)
     for i = #outbox, 1, -1 do
         local waiting = outbox[i]
-        if waiting.owner == owner and waiting.time <= time then
+        if waiting.kind == kind and waiting.owner == owner and waiting.time <= time then
             table.remove(outbox, i)
         end
     end

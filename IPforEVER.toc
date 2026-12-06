@@ -2,7 +2,7 @@
 ## Title: IPforEVER
 ## Notes: Our guild addon: plan dungeon runs together, and see who has which profession.
 ## Notes-deDE: Unser Gilden-Addon: Dungeons gemeinsam planen und sehen, wer welchen Beruf hat.
-## Version: 0.4
+## Version: 0.5
 ## SavedVariables: IPforEVERDB
 
 # Libraries first: each one needs the ones above it.

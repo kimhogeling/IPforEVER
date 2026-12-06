@@ -1,8 +1,10 @@
 -- Tests/GuildSimulation.lua
 -- A guild of fake games, each running its own copy of the whole addon, joined
 -- by a fake guild channel. It plays out a few evenings (who is online when,
--- skill-ups, made-up messages, German and French game clients) and checks that
--- everyone ends up with the right professions, without ever sending too fast.
+-- skill-ups, free times entered in the window, an alt, a new computer, made-up
+-- messages, German and French game clients) and checks that everyone ends up
+-- with the right professions, free times and dungeons, without ever sending
+-- too fast.
 --
 -- Run it on your Mac (like the tests, it needs Lua: brew install lua):
 --
@@ -26,6 +28,7 @@
 --     one player in ten seconds, like the real one.
 --   * Run(seconds) moves the shared clock forward, so the addons' timers fire.
 --   * LogIn loads the addon fresh with that player's saved data; LogOut saves it.
+--     Characters on the same account share their saved data, like in the game.
 --
 -- Adding a scenario: add players to ROSTER and NewGame below, then use LogIn,
 -- LogOut, Run, and Check(what, actual, expected) at the end of the file.
@@ -58,12 +61,18 @@ local ROSTER = {
     { name = "Jörg Weber",    first = "Jörg",   level = 20, class = "HUNTER",  guid = "Player-93-J",
       locale = "deDE" },   -- his game is set to German
     { name = "Chloe Martin",  first = "Chloe",  level = 22, class = "MAGE",    guid = "Player-93-C" },
+    { name = "Martuk Pierog", first = "Martuk", level = 15, class = "WARRIOR", guid = "Player-93-M",
+      account = "Halsin Pierog" },   -- Halsin's alt: same account, so the same saved data
 }
+
+-- The Group Finder's dungeons in every game.
+local DEADMINES = 799
+local DUNGEONS = { [DEADMINES] = { fullName = "Deadmines", minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
 
 local now = 0                     -- the shared clock, in seconds since the simulation started
 local SERVER_START = 1796000000   -- the realm's clock (GetServerTime) at the start
 local online = {}                 -- the games online right now, by player name
-local saved = {}                  -- each player's saved data (IPforEVERDB) while logged out
+local saved = {}                  -- each account's saved data (IPforEVERDB) while logged out
 local stats = { sent = 0, throttled = 0, worstWindow = 0 }
 
 -- The guild's addon channel: a message reaches every game online, the
@@ -101,6 +110,7 @@ local function NewGame(member, professions, gameNames)
         isOnline = function(name) return online[name] ~= nil end,
         professions = professions,
         gameNames = gameNames,
+        dungeons = DUNGEONS,
         getTime = function() return now end,
         serverTime = function() return SERVER_START + math.floor(now) end,
         send = SendToGuild,
@@ -113,11 +123,16 @@ end
 -- Playing it out
 ---------------------------------------------------------------------------
 
+-- Whose saved data a character uses: their account's.
+local function Account(member)
+    return member.account or member.name
+end
+
 -- Logging in loads the addon fresh, like the real game: only the saved data
 -- (IPforEVERDB) carries over from last time.
 local function LogIn(game)
     local fresh = NewGame(game.member, game.profs, game.names)
-    fresh.env.IPforEVERDB = saved[game.member.name]
+    fresh.env.IPforEVERDB = saved[Account(game.member)]
     online[game.member.name] = fresh
     fresh.Fire("PLAYER_LOGIN")
     fresh.Fire("GUILD_ROSTER_UPDATE")
@@ -128,7 +143,7 @@ local function LogIn(game)
 end
 
 local function LogOut(game)
-    saved[game.member.name] = game.env.IPforEVERDB
+    saved[Account(game.member)] = game.env.IPforEVERDB
     online[game.member.name] = nil
 end
 
@@ -155,6 +170,35 @@ local function Skill(game, owner, id)
     return game.Skill(owner, id)
 end
 
+-- Whether "game" thinks "owner" is usually free then: slot "4:evening" is Thursday 18-21.
+local function Free(game, owner, slot)
+    local player = game.ns.db.players[owner]
+    return player ~= nil and player.slots[slot] == true
+end
+
+-- Whether "game" thinks "owner" still needs that dungeon.
+local function Needs(game, owner, id)
+    local player = game.ns.db.players[owner]
+    return player ~= nil and player.needs[id] == true
+end
+
+-- In a game's window: opens the Dungeons tab and picks a player on the left.
+local function ShowDungeons(game, name)
+    if not game.env.IPforEVERWindow:IsShown() then
+        game.ns.ToggleWindow()
+    end
+    game.Click(game.Tab(1))
+    game.Click(game.PlayerRow(name))
+end
+
+-- Clicks a time in the week (free <-> not free), or a dungeon (needed <-> not).
+local function ClickTime(game, day, blockID)
+    game.Click(game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end))
+end
+local function ClickDungeon(game, id)
+    game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id end))
+end
+
 ---------------------------------------------------------------------------
 -- The evenings
 ---------------------------------------------------------------------------
@@ -167,6 +211,7 @@ local ben    = NewGame(ROSTER[3], { { "Mining", 200, 225 } })
 local joerg  = NewGame(ROSTER[4], { { "Kürschnerei", 50, 75 }, { "Erste Hilfe", 30, 75 } })   -- German names
 local chloe  = NewGame(ROSTER[5], { { "Minage", 60, 75 } },                                     -- French: her game
                        { [186] = "Minage", [182] = "Herboristerie" })                           -- names them
+local martuk = NewGame(ROSTER[6], {})
 
 print("Evening 1: Halsin and Anna online together")
 LogIn(halsin)
@@ -255,6 +300,70 @@ joerg.Click(joerg.PlayerRow("Anna Smith"))
 for _, text in ipairs(joerg.Visible("Von ")) do print("   " .. text) end
 Check("Jörg's window is German: Anna shared it, hours ago",
     #joerg.Visible("Von Anna Smith selbst geteilt (über IPforEVER), vor "), 1)
+
+print("Evening 5: free times and dungeons. Halsin played his alt Martuk once before")
+for _, game in ipairs({ halsin, anna, joerg, chloe }) do
+    LogOut(game)
+end
+now = now + 3600
+LogIn(martuk)
+Run(10)
+LogOut(martuk)
+-- Anna typed in her own Wednesday evening with an older version, before it was shared.
+saved["Anna Smith"].players["Anna Smith"].slots["3:evening"] = true
+LogIn(halsin)
+LogIn(ben)
+ShowDungeons(halsin, "Halsin Pierog")
+ClickTime(halsin, 4, "evening")          -- Halsin: Thursday 18-21
+ClickDungeon(halsin, DEADMINES)
+Check("Halsin's own page says the guild sees it",
+    #halsin.Visible("Guild members with IPforEVER see them."), 1)
+ShowDungeons(halsin, "Martuk Pierog")
+ClickTime(halsin, 5, "late")             -- and for his alt: Friday 21-24
+ShowDungeons(ben, "Ben Jones")
+ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
+ShowDungeons(ben, "Anna Smith")
+ClickTime(ben, 1, "afternoon")           -- Ben enters Anna by hand: Monday 14-18
+Run(60)
+Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
+Check("Ben got that Halsin needs Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), true)
+Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:late"), true)
+Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
+Check("Ben's hand entry for Anna stayed at Ben's", Free(halsin, "Anna Smith", "1:afternoon"), false)
+ShowDungeons(ben, "Halsin Pierog")
+for _, text in ipairs(ben.Visible("Shared by")) do print("   " .. text) end
+Check("Ben's window says Halsin shared it", #ben.Visible("Shared by Halsin Pierog's own IPforEVER, "), 1)
+
+print("Anna comes online with her times from the older version")
+LogIn(anna)
+Run(60)
+Check("Ben got Anna's Wednesday evening", Free(ben, "Anna Smith", "3:evening"), true)
+Check("... which replaced his hand entry", Free(ben, "Anna Smith", "1:afternoon"), false)
+
+print("Made-up free times for Halsin: his game corrects them")
+online["Anna Smith"].env.C_ChatInfo.SendAddonMessage("IPforEVER",
+    "T\tHalsin Pierog\t" .. (SERVER_START + math.floor(now)) .. "\tafternoon=1234567", "GUILD")
+Check("At first Ben takes them", Free(ben, "Halsin Pierog", "1:afternoon"), true)
+Run(30)
+Check("Then Halsin's real ones are back at Ben's", Free(ben, "Halsin Pierog", "1:afternoon"), false)
+Check("... with his Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
+
+print("Halsin and Anna log off; Jörg meets only Ben")
+LogOut(halsin)
+LogOut(anna)
+LogIn(joerg)
+Run(90)
+Check("Jörg got Halsin's Thursday, passed on by Ben", Free(joerg, "Halsin Pierog", "4:evening"), true)
+Check("Jörg got Anna's Wednesday, passed on by Ben", Free(joerg, "Anna Smith", "3:evening"), true)
+Check("Jörg got Ben's own Saturday", Free(joerg, "Ben Jones", "6:evening"), true)
+
+print("Ben plays on a new computer: nothing saved there")
+LogOut(ben)
+saved["Ben Jones"] = nil
+LogIn(ben)
+Run(90)
+Check("Ben's own Saturday came back from Jörg", Free(ben, "Ben Jones", "6:evening"), true)
+Check("... and Ben got Halsin's Thursday again", Free(ben, "Halsin Pierog", "4:evening"), true)
 
 print(string.format("\nMessages sent: %d; refused as too fast: %d; most from one player in 10 s: %d",
     stats.sent, stats.throttled, stats.worstWindow))

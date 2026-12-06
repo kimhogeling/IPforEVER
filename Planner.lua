@@ -10,6 +10,8 @@
 --     inGuild = true,                     -- false once they are no longer in the roster
 --     slots = { ["4:evening"] = true },   -- usually free on Thursday evenings
 --     needs = { [799] = true },           -- still needs Deadmines (Group Finder ID 799)
+--     slotsTime = 1796000000,             -- when they entered slots themselves, and needs:
+--     needsTime = 1796000000,             --   shared then (see Sharing.lua); nil: entered by hand
 --   }
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing

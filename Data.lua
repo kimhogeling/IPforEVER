@@ -86,6 +86,10 @@ function ns.InitData()
     IPforEVERDB = IPforEVERDB or {}
     IPforEVERDB.players = IPforEVERDB.players or {}
     IPforEVERDB.minimap = IPforEVERDB.minimap or {}
+    -- Your characters: the ones you played since version 0.5, by their roster name.
+    -- The saved file is the same for all characters of your account, so this
+    -- fills up as you play them. See ns.IsYours.
+    IPforEVERDB.yourCharacters = IPforEVERDB.yourCharacters or {}
     ns.db = IPforEVERDB
 end
 
@@ -137,6 +141,9 @@ function ns.ReadRoster()
     end
     Planner.MergeRoster(ns.db.players, roster)
     ns.ownName = Planner.OwnName(roster, Me()) or ns.ownName
+    if ns.OwnPlayerKey() then
+        ns.db.yourCharacters[ns.ownName] = true
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -150,6 +157,12 @@ function ns.OwnPlayerKey()
         return ns.ownName
     end
     return nil
+end
+
+-- True for you, and for your other characters that you played before (on this
+-- computer). What you enter for them in the window is yours to share.
+function ns.IsYours(name)
+    return name ~= nil and (name == ns.OwnPlayerKey() or ns.db.yourCharacters[name] == true)
 end
 
 -- What the game says about your professions: { { name = "Mining", skill = 142, max = 150 }, ... }
@@ -235,7 +248,7 @@ function ns.ReadOwnProfessions()
     local changed = ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame(), GetServerTime(),
         ProfessionNamesFromGame())
     if changed then
-        ns.ShareOwnProfessions()
+        ns.ShareYours("P", key)
     end
     return changed
 end

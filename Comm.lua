@@ -1,6 +1,7 @@
 -- Comm.lua
--- Sends and receives the guild's professions. The rules (what the messages
--- look like, which data wins) are in Sharing.lua; this file talks to the game.
+-- Sends and receives the guild's professions, free times and dungeons. The
+-- rules (what the messages look like, which data wins) are in Sharing.lua;
+-- this file talks to the game.
 --
 -- The messages go over the guild's hidden addon channel: nobody sees them in
 -- chat, and only guild members who run IPforEVER receive them. They only
@@ -33,32 +34,51 @@ local function AnswerDelay()
     return math.random(2, 8)
 end
 
--- Puts a player's professions in line, to be sent "delay" seconds from now.
--- Nothing happens for professions entered by hand: those aren't shared.
-local function QueueRecord(name, delay)
+-- Puts a player's record of one kind ("P", "T" or "N", see Sharing.lua) in
+-- line, to be sent "delay" seconds from now. Nothing happens for data entered
+-- by hand for someone else: that isn't shared.
+local function QueueRecord(kind, name, delay)
     local player = ns.db.players[name]
-    local text = player and Sharing.EncodeProfessions(name, player, GetServerTime())
+    if not player then
+        return
+    end
+    local text, time = Sharing.Encode(kind, name, player, GetServerTime())
     if text then
-        Sharing.Queue(outbox, { owner = name, time = player.professionsTime, text = text }, GetTime() + delay)
+        Sharing.Queue(outbox, { kind = kind, owner = name, time = time, text = text }, GetTime() + delay)
     end
 end
 
--- Shares your own professions (after a short wait, see OWN_DELAY).
-function ns.ShareOwnProfessions(delay)
-    local me = ns.OwnPlayerKey()
-    if me and IsInGuild() then
-        QueueRecord(me, delay or OWN_DELAY)
+-- Shares a record of yours, or of another of your characters (see ns.IsYours),
+-- after a short wait (OWN_DELAY), so a run of changes goes out as one message.
+function ns.ShareYours(kind, name, delay)
+    if name and IsInGuild() then
+        QueueRecord(kind, name, delay or OWN_DELAY)
+    end
+end
+
+-- Call after a player's free times ("T") or dungeons ("N") were changed in the
+-- window. Yours are shared; what you enter for someone else stays here.
+function ns.Entered(name, kind)
+    local yours = ns.IsYours(name)
+    Sharing.Entered(ns.db.players[name], kind, yours, GetServerTime())
+    if yours then
+        ns.ShareYours(kind, name)
     end
 end
 
 -- Once per login, as soon as we know who you are in the guild: share
 -- yours, and ask the others what they know.
 function ns.StartSharing()
-    if started or not IsInGuild() or not ns.OwnPlayerKey() then
+    local me = ns.OwnPlayerKey()
+    if started or not IsInGuild() or not me then
         return
     end
     started = true
-    ns.ShareOwnProfessions(5)
+    -- Free times and dungeons you entered for yourself before they were shared.
+    Sharing.ClaimOldEntries(ns.db.players[me], GetServerTime())
+    for _, kind in ipairs({ "P", "T", "N" }) do
+        ns.ShareYours(kind, me, 5)
+    end
     Sharing.Queue(outbox, { text = Sharing.EncodeRequest(requestID) }, GetTime() + 6)
 end
 
@@ -97,22 +117,23 @@ local function OnMessage(text)
     if message.kind == "R" then
         -- Someone came online and asks what we know: send all of it.
         if message.id ~= requestID then
-            for _, name in ipairs(Sharing.AllShared(ns.db.players)) do
-                QueueRecord(name, AnswerDelay())
+            for _, record in ipairs(Sharing.AllShared(ns.db.players)) do
+                QueueRecord(record.kind, record.name, AnswerDelay())
             end
         end
-    elseif message.kind == "P" then
+    else
+        -- A player's professions, free times or dungeons.
         local result = Sharing.Apply(ns.db.players, message, ns.OwnPlayerKey(), GetServerTime())
         if result == "future" then
             return   -- made up or broken: not passed on, and no reason to drop what we were going to send
         end
-        Sharing.Heard(outbox, message.owner, message.time)
+        Sharing.Heard(outbox, message.kind, message.owner, message.time)
         if result == "stored" then
             ns.RefreshWindow()
         elseif result == "older" then
-            QueueRecord(message.owner, AnswerDelay())   -- they have old data: send our newer one
+            QueueRecord(message.kind, message.owner, AnswerDelay())   -- they have old data: send our newer one
         elseif result == "corrected" then
-            QueueRecord(message.owner, AnswerDelay())   -- wrong data about you: send yours, now newer
+            QueueRecord(message.kind, message.owner, AnswerDelay())   -- wrong data about you: send yours, now newer
         end
     end
 end
