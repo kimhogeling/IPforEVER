@@ -24,6 +24,8 @@ the German window.
 
 ![The Dungeons tab in German for Everyone (Alle): a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
 
+![The Dungeons tab in German on a player's own page (Halsin Pierog): the week with the times marked free, a note that guild members see them, and every dungeon with a box to tick, the ones still needed ticked](docs/dungeons-player.webp)
+
 ### Professions
 
 - Your characters fill themselves in from the game whenever you play them, and are shared with the guild.
