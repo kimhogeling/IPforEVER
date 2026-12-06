@@ -55,6 +55,8 @@ the German window.
 
 ![The Wishes tab in German for Everyone (Alle): the guild's wishes, each with its item, how many, who wished for it, and who promised to bring it](docs/wishes.webp)
 
+![The Wishes tab in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add the wish, and the player's wishes, none promised yet](docs/wishes-player.webp)
+
 ### Sharing with the guild
 
 Everyone who installs IPforEVER shares their own data automatically: the professions their addon reads
