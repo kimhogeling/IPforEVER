@@ -46,6 +46,8 @@ the German window.
 - Wishes and promises are shared with the guild. Everyone makes their own wishes: you can't enter them for
   someone else.
 
+![The Wishes tab in German for Everyone (Alle): the guild's wishes, each with its item, how many, who wished for it, and who promised to bring it](docs/wishes.webp)
+
 ### Sharing with the guild
 
 Everyone who installs IPforEVER shares their own data automatically: the professions their addon reads
