@@ -254,6 +254,104 @@ function ns.ReadOwnProfessions()
 end
 
 ---------------------------------------------------------------------------
+-- Items and recipes, for the wishlist (Wishes.lua, WishesTab.lua)
+---------------------------------------------------------------------------
+
+-- Your characters, { ["Halsin Pierog"] = true, ["Martuk Pierog"] = true }: the
+-- one you're on, and the others you played on this computer (see ns.IsYours).
+function ns.YourCharacters()
+    local yours = {}
+    for name in pairs(ns.db.yourCharacters) do
+        yours[name] = true
+    end
+    local me = ns.OwnPlayerKey()
+    if me then
+        yours[me] = true
+    end
+    return yours
+end
+
+-- What the game knows about an item: { name = "Rage Potion", link = "|c...|h[Rage Potion]|h|r",
+-- icon = 136224 }, or nil if there's no item with that ID.
+-- The game only knows the names of items it has seen lately. For the others,
+-- name and link are nil: this asks the server, and the game sends the
+-- GET_ITEM_INFO_RECEIVED event when the answer is there (see WishesTab.lua).
+-- The icon is always known.
+function ns.ItemInfo(itemID)
+    if not (C_Item and C_Item.GetItemInfoInstant and C_Item.GetItemInfo) then
+        return nil
+    end
+    -- pcall: a strange item ID shouldn't stop the addon.
+    local ok, id, _, _, _, icon = pcall(C_Item.GetItemInfoInstant, itemID)
+    if not ok or not Plain(id) then
+        return nil   -- no such item
+    end
+    local name, link
+    ok, name, link = pcall(C_Item.GetItemInfo, itemID)
+    if not ok then
+        name, link = nil, nil
+    end
+    name, link = Plain(name), Plain(link)
+    if not name and C_Item.RequestLoadItemDataByID then
+        pcall(C_Item.RequestLoadItemDataByID, itemID)
+    end
+    return { name = name, link = link, icon = Plain(icon) }
+end
+
+-- An item for chat and the window: its link ("[Rage Potion]" in the color of
+-- its quality), or "Item 5631" while the game doesn't know its name yet.
+function ns.ItemText(itemID)
+    local info = ns.ItemInfo(itemID)
+    return info and info.link or string.format(L["Item %d"], itemID)
+end
+
+-- How many of an item you have, in your bags and your bank.
+function ns.ItemCount(itemID)
+    if not (C_Item and C_Item.GetItemCount) then
+        return 0
+    end
+    local ok, count = pcall(C_Item.GetItemCount, itemID, true)   -- true: count the bank too
+    return ok and Plain(count) or 0
+end
+
+-- Reads which items your open profession window can make, and remembers them
+-- for this character (Wishes.SetCrafts), so the addon can tell you when a guild
+-- member wishes for one. Someone else's window (linked in chat) or the guild's
+-- list of crafters don't count. Returns true if what you can make changed.
+function ns.ReadOwnRecipes()
+    local key = ns.OwnPlayerKey()
+    local T = C_TradeSkillUI
+    if not (key and T and T.GetAllRecipeIDs and T.GetRecipeInfo and T.GetRecipeSchematic) then
+        return false
+    end
+    -- pcall: these functions differ between game versions; a surprise shouldn't stop the addon.
+    local ok, changed = pcall(function()
+        if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then
+            return false
+        end
+        local items = {}
+        for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
+            local recipe = T.GetRecipeInfo(recipeID)
+            if recipe and Plain(recipe.learned) then
+                local schematic = T.GetRecipeSchematic(recipeID, false)
+                local itemID = schematic and Plain(schematic.outputItemID)
+                if itemID then
+                    table.insert(items, itemID)
+                end
+            end
+        end
+        if #items == 0 then
+            return false   -- the list isn't there yet, or the profession makes no items (Enchanting): keep what we had
+        end
+        -- The profession's name, to keep each profession's items apart.
+        local profession = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+        local name = profession and (Plain(profession.professionName) or Plain(profession.professionID))
+        return ns.Wishes.SetCrafts(ns.db.players[key], tostring(name or "?"), items)
+    end)
+    return ok and changed == true
+end
+
+---------------------------------------------------------------------------
 -- The dungeons
 ---------------------------------------------------------------------------
 

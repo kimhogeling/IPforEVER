@@ -1,5 +1,6 @@
 -- Comm.lua
--- Sends and receives the guild's professions, free times and dungeons. The
+-- Sends and receives the guild's professions, free times, dungeons, wishes and
+-- promises. The
 -- rules (what the messages look like, which data wins) are in Sharing.lua;
 -- this file talks to the game.
 --
@@ -34,7 +35,7 @@ local function AnswerDelay()
     return math.random(2, 8)
 end
 
--- Puts a player's record of one kind ("P", "T" or "N", see Sharing.lua) in
+-- Puts a player's record of one kind ("P", "T", "N", "W" or "B", see Sharing.lua) in
 -- line, to be sent "delay" seconds from now. Nothing happens for data entered
 -- by hand for someone else: that isn't shared.
 local function QueueRecord(kind, name, delay)
@@ -56,8 +57,9 @@ function ns.ShareYours(kind, name, delay)
     end
 end
 
--- Call after a player's free times ("T") or dungeons ("N") were changed in the
--- window. Yours are shared; what you enter for someone else stays here.
+-- Call after a player's free times ("T"), dungeons ("N"), wishes ("W") or
+-- promises ("B") were changed in the window. Yours are shared; what you enter
+-- for someone else stays here.
 function ns.Entered(name, kind)
     local yours = ns.IsYours(name)
     Sharing.Entered(ns.db.players[name], kind, yours, GetServerTime())
@@ -76,7 +78,9 @@ function ns.StartSharing()
     started = true
     -- Free times and dungeons you entered for yourself before they were shared.
     Sharing.ClaimOldEntries(ns.db.players[me], GetServerTime())
-    for _, kind in ipairs({ "P", "T", "N" }) do
+    -- Your promises to wishes that closed while you were away (WishesTab.lua).
+    ns.WishesChanged()
+    for _, kind in ipairs(Sharing.KIND_ORDER) do
         ns.ShareYours(kind, me, 5)
     end
     Sharing.Queue(outbox, { text = Sharing.EncodeRequest(requestID) }, GetTime() + 6)
@@ -122,13 +126,16 @@ local function OnMessage(text)
             end
         end
     else
-        -- A player's professions, free times or dungeons.
+        -- A player's professions, free times, dungeons, wishes or promises.
         local result = Sharing.Apply(ns.db.players, message, ns.OwnPlayerKey(), GetServerTime())
         if result == "future" then
             return   -- made up or broken: not passed on, and no reason to drop what we were going to send
         end
         Sharing.Heard(outbox, message.kind, message.owner, message.time)
         if result == "stored" then
+            if message.kind == "W" then
+                ns.WishesChanged()   -- maybe they got what you promised, or wish for something you have
+            end
             ns.RefreshWindow()
         elseif result == "older" then
             QueueRecord(message.kind, message.owner, AnswerDelay())   -- they have old data: send our newer one

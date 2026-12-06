@@ -2,9 +2,9 @@
 -- A guild of fake games, each running its own copy of the whole addon, joined
 -- by a fake guild channel. It plays out a few evenings (who is online when,
 -- skill-ups, free times entered in the window, an alt, a new computer, made-up
--- messages, German and French game clients) and checks that everyone ends up
--- with the right professions, free times and dungeons, without ever sending
--- too fast.
+-- messages, German and French game clients, a wish) and checks that everyone
+-- ends up with the right professions, free times, dungeons, wishes and
+-- promises, without ever sending too fast.
 --
 -- Run it on your Mac (like the tests, it needs Lua: brew install lua):
 --
@@ -69,6 +69,13 @@ local ROSTER = {
 local DEADMINES = 799
 local DUNGEONS = { [DEADMINES] = { fullName = "Deadmines", minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
 
+-- The items every game knows, in its own language.
+local RAGE_POTION = 5631
+local ITEMS = {
+    enUS = { [RAGE_POTION] = "Rage Potion" },
+    deDE = { [RAGE_POTION] = "Wuttrank" },
+}
+
 local now = 0                     -- the shared clock, in seconds since the simulation started
 local SERVER_START = 1796000000   -- the realm's clock (GetServerTime) at the start
 local online = {}                 -- the games online right now, by player name
@@ -102,7 +109,12 @@ end
 --   (name in the game's language, skill, max). Change it to skill up.
 -- gameNames: what C_TradeSkillUI.GetTradeSkillDisplayName answers,
 --   { [skill line] = name }; nil for a game that can't say.
-local function NewGame(member, professions, gameNames)
+-- more: { bags = { [item ID] = count }, tradeSkill = <the open profession window> }
+--   (see Tests/FakeGame.lua); change them to fill the bags or open the window.
+local function NewGame(member, professions, gameNames, more)
+    more = more or {}
+    more.bags = more.bags or {}
+    more.tradeSkill = more.tradeSkill or {}
     local game = FakeGame.New({
         folder = folder,
         member = member,
@@ -111,11 +123,15 @@ local function NewGame(member, professions, gameNames)
         professions = professions,
         gameNames = gameNames,
         dungeons = DUNGEONS,
+        items = ITEMS[member.locale or "enUS"],
+        bags = more.bags,
+        tradeSkill = more.tradeSkill,
         getTime = function() return now end,
         serverTime = function() return SERVER_START + math.floor(now) end,
         send = SendToGuild,
     })
     game.names = gameNames
+    game.more = more
     return game
 end
 
@@ -131,7 +147,7 @@ end
 -- Logging in loads the addon fresh, like the real game: only the saved data
 -- (IPforEVERDB) carries over from last time.
 local function LogIn(game)
-    local fresh = NewGame(game.member, game.profs, game.names)
+    local fresh = NewGame(game.member, game.profs, game.names, game.more)
     fresh.env.IPforEVERDB = saved[Account(game.member)]
     online[game.member.name] = fresh
     fresh.Fire("PLAYER_LOGIN")
@@ -197,6 +213,44 @@ local function ClickTime(game, day, blockID)
 end
 local function ClickDungeon(game, id)
     game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id end))
+end
+
+-- How many of an item "wisher" wishes for, as "game" knows it (nil: no such wish).
+local function Wish(game, wisher, id)
+    local player = game.ns.db.players[wisher]
+    return player and player.wishes and player.wishes[id]
+end
+
+-- Whether "game" knows that "helper" promised to bring "wisher" that item.
+local function Promised(game, helper, wisher, id)
+    local player = game.ns.db.players[helper]
+    return game.ns.Wishes.Promised(player, wisher, id)
+end
+
+-- The lines a game printed in chat that contain "part" (without color and link codes).
+local function Told(game, part)
+    local found = {}
+    for _, line in ipairs(game.printed) do
+        if FakeGame.Plain(line):find(part, 1, true) then table.insert(found, line) end
+    end
+    return found
+end
+
+-- In a game's window: opens the Wishes tab and picks a player on the left.
+local function ShowWishes(game, name)
+    if not game.env.IPforEVERWindow:IsShown() then
+        game.ns.ToggleWindow()
+    end
+    game.Click(game.Tab(3))
+    game.Click(game.PlayerRow(name))
+end
+
+-- A wish in a game's Wishes tab.
+local function WishRow(game, wisher, id)
+    return game.Find(function(o)
+        local wish = rawget(o, "wish")
+        return wish and wish.wisher == wisher and wish.itemID == id and o:IsVisible()
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -364,6 +418,77 @@ LogIn(ben)
 Run(90)
 Check("Ben's own Saturday came back from Jörg", Free(ben, "Ben Jones", "6:evening"), true)
 Check("... and Ben got Halsin's Thursday again", Free(ben, "Halsin Pierog", "4:evening"), true)
+
+print("Evening 6: the wishlist. Jörg (German game) wishes for Rage Potions; Ben has 3 in his bank")
+LogOut(joerg)
+LogOut(ben)
+now = now + 3600
+ben.more.bags[RAGE_POTION] = 3
+LogIn(joerg)
+LogIn(ben)
+ShowWishes(joerg, "Jörg Weber")
+local itemBox = joerg.env.IPforEVERWishItem
+itemBox:SetFocus()
+joerg.ShiftClickItem(RAGE_POTION)        -- a German link: [Wuttrank]
+joerg.env.IPforEVERWishCount:SetText("5")
+joerg.PressEnter(itemBox)
+Check("Jörg wishes for 5 Rage Potions", Wish(joerg, "Jörg Weber", RAGE_POTION), 5)
+Run(60)
+Check("Ben got Jörg's wish", Wish(ben, "Jörg Weber", RAGE_POTION), 5)
+for _, line in ipairs(Told(ben, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+Check("Ben's game (English) told him he has some",
+    #Told(ben, "Jörg Weber wishes for [Rage Potion] x5: you have 3. Open /ip to promise it."), 1)
+
+print("Anna comes online and opens her Alchemy window")
+LogIn(anna)
+Run(60)
+Check("Anna got Jörg's wish, from Jörg or Ben", Wish(anna, "Jörg Weber", RAGE_POTION), 5)
+Check("Her game said nothing yet: it doesn't know she can make it", #Told(anna, "wishes for"), 0)
+anna.more.tradeSkill.name = "Alchemy"
+anna.more.tradeSkill.recipes = { { id = 6617, learned = true, output = RAGE_POTION } }
+anna.Fire("TRADE_SKILL_SHOW")
+for _, line in ipairs(Told(anna, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+Check("Then it told her she can make it",
+    #Told(anna, "Jörg Weber wishes for [Rage Potion] x5: you can make it. Open /ip to promise it."), 1)
+ShowWishes(anna, "Jörg Weber")
+anna.Click(WishRow(anna, "Jörg Weber", RAGE_POTION))   -- "I'll bring it"
+Run(60)
+Check("Ben knows Anna brings it", Promised(ben, "Anna Smith", "Jörg Weber", RAGE_POTION), true)
+ShowWishes(joerg, "Jörg Weber")
+for _, text in ipairs(joerg.Visible("Bringt es")) do print("   " .. text) end
+Check("Jörg's window (German) says Anna brings it", #joerg.Visible("Bringt es: Anna Smith"), 1)
+
+print("Anna brings the potions; Jörg takes the wish off his list")
+joerg.Click(WishRow(joerg, "Jörg Weber", RAGE_POTION), "RightButton")
+Run(90)
+Check("Ben's game knows the wish is gone", Wish(ben, "Jörg Weber", RAGE_POTION), nil)
+Check("Anna's game dropped her promise by itself", Promised(anna, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
+Check("... and shared that: Jörg's game knows", Promised(joerg, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
+Check("... and Ben's", Promised(ben, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
+
+print("Chloe makes her first wish ever, and logs off at once, before her game shared it")
+LogIn(chloe)
+Run(30)
+ShowWishes(chloe, "Chloe Martin")
+chloe.env.IPforEVERWishItem:SetText(tostring(RAGE_POTION))   -- typed, not shift-clicked
+chloe.PressEnter(chloe.env.IPforEVERWishItem)
+LogOut(chloe)
+Run(60)
+Check("Nobody got it yet", Wish(ben, "Chloe Martin", RAGE_POTION), nil)
+LogIn(chloe)
+Run(30)
+Check("She logs in again: her game shares it, and Ben gets it", Wish(ben, "Chloe Martin", RAGE_POTION), 1)
+
+print("Next day, Ben logs in while nobody else is online")
+for _, game in ipairs({ joerg, anna, chloe, ben }) do
+    LogOut(game)
+end
+now = now + 86400
+LogIn(ben)
+Run(30)
+for _, line in ipairs(Told(ben, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+Check("His game remembers Chloe's wish, and that he has some",
+    #Told(ben, "Chloe Martin wishes for [Rage Potion] x1: you have 3."), 1)
 
 print(string.format("\nMessages sent: %d; refused as too fast: %d; most from one player in 10 s: %d",
     stats.sent, stats.throttled, stats.worstWindow))

@@ -98,6 +98,44 @@ Locale.TRANSLATIONS.deDE = {
     ["Skills like 89/150 come from the players' own IPforEVER; a rank name means you entered it by hand."] =
         "Werte wie 89/150 kommen vom IPforEVER der Spieler selbst; ein Rangname heißt, dass du ihn von Hand eingetragen hast.",
 
+    -- Wishes tab (WishesTab.lua, and Data.lua for items)
+    ["Wishes"] = "Wünsche",
+    ["What the guild wishes for"] = "Was sich die Gilde wünscht",
+    ["Your wishes"] = "Deine Wünsche",
+    ["%s's wishes"] = "Wünsche von %s",
+    ["How many:"] = "Wie viele:",
+    ["Add wish"] = "Wünschen",
+    ["Item %d"] = "Gegenstand %d",
+    ["for %s"] = "für %s",
+    ["Bringing it: %s"] = "Bringt es: %s",
+    ["Nobody has promised it yet."] = "Noch hat es niemand zugesagt.",
+    ["You can make it."] = "Du kannst es herstellen.",
+    ["You have %d."] = "Du hast %d.",
+    ["Shift-click an item (bags, chat, profession window) to put it in the box, or type its item ID. Right-click a wish to take it off the list."] =
+        "Umschalt-Klick auf einen Gegenstand (Taschen, Chat, Berufsfenster) setzt ihn ins Feld; oder gib seine Gegenstands-ID ein. Rechtsklick nimmt einen Wunsch wieder heraus.",
+    ["Click a wish to promise you'll bring it; click again to take the promise back."] =
+        "Klicke auf einen Wunsch, um zuzusagen, dass du ihn bringst; nochmal klicken nimmt die Zusage zurück.",
+    ["To make a wish, click your name on the left."] = "Um dir etwas zu wünschen, klicke links auf deinen Namen.",
+    ["Nobody wishes for anything yet."] = "Noch wünscht sich niemand etwas.",
+    ["No wishes yet."] = "Noch keine Wünsche.",
+    ["%s has no wishes."] = "%s hat keine Wünsche.",
+    ["Each player makes their own wishes, in their own IPforEVER."] =
+        "Wünsche macht jeder selbst, in seinem eigenen IPforEVER.",
+    ["Click: I'll bring it"] = "Klick: Ich bringe es",
+    ["Click: take back your promise"] = "Klick: Zusage zurücknehmen",
+    ["Right-click: take it off your list"] = "Rechtsklick: von der Liste nehmen",
+    ["That's not an item. Shift-click one into the box, or type its item ID."] =
+        "Das ist kein Gegenstand. Setze einen per Umschalt-Klick ins Feld oder gib seine Gegenstands-ID ein.",
+    ["You have %d wishes already. Take one off first."] = "Du hast schon %d Wünsche. Nimm erst einen heraus.",
+    ["You have promised %d things already. Bring something first, or take a promise back."] =
+        "Du hast schon %d Zusagen. Bring erst etwas oder nimm eine zurück.",
+    ["%s wishes for %s x%d: you can make it. Open /ip to promise it."] =
+        "%s wünscht sich %s x%d: Du kannst es herstellen. Öffne /ip, um es zuzusagen.",
+    ["%s wishes for %s x%d: you have %d. Open /ip to promise it."] =
+        "%s wünscht sich %s x%d: Du hast %d. Öffne /ip, um es zuzusagen.",
+    ["... and %d more you could help with. Open /ip to see them."] =
+        "... und %d weitere, bei denen du helfen kannst. Öffne /ip, um sie zu sehen.",
+
     -- How long ago (Sharing.lua). No dot after Min/Std: the sentence around them ends with one.
     ["just now"] = "gerade eben",
     ["%d min ago"] = "vor %d Min",

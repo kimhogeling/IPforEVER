@@ -36,6 +36,13 @@ end
 --                { "First Aid", false, 30, 75 } } (name, is it a header, skill, max)
 --   gameNames    what C_TradeSkillUI.GetTradeSkillDisplayName answers: { [186] = "Minage" };
 --                leave out for a game that can't say
+--   items        the items the game knows, by item ID, named in the game's language:
+--                { [5631] = "Rage Potion" }. Put an ID in game.loading to have the game
+--                not know its name yet (then Fire("GET_ITEM_INFO_RECEIVED", id, true)).
+--   bags         how many of an item you have in your bags and bank: { [5631] = 3 }
+--   tradeSkill   your open profession window: { name = "Alchemy", linked = false,
+--                recipes = { { id = 2337, learned = true, output = 5631 } } }. Change it,
+--                then Fire("TRADE_SKILL_SHOW"). linked = true: someone else's, from chat.
 --   dungeons     the Group Finder's dungeons: { [799] = { fullName = "The Deadmines",
 --                minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
 --   getTime      function: GetTime(), in seconds (default 0)
@@ -57,6 +64,11 @@ function FakeGame.New(options)
         printed = {},        -- what the addon printed in chat
         tooltip = {},        -- the lines of the tooltip shown last
         selectedTab = nil,   -- the tab PanelTemplates_SetTab selected
+        focus = nil,         -- the edit box you're typing in
+        items = options.items or {},
+        loading = {},        -- item IDs whose names the game doesn't know yet
+        bags = options.bags or {},
+        tradeSkill = options.tradeSkill or {},
     }
     -- The addon's globals live here; anything not faked comes from plain Lua (_G).
     local env = setmetatable({}, { __index = _G })
@@ -101,6 +113,10 @@ function FakeGame.New(options)
     function Methods:GetID() return self._id end
     function Methods:RegisterEvent(event) self._events[event] = true end
     function Methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+    -- Edit boxes: only one has the focus (the blinking cursor) at a time.
+    function Methods:SetFocus() game.focus = self end
+    function Methods:ClearFocus() if game.focus == self then game.focus = nil end end
+    function Methods:HasFocus() return game.focus == self end
 
     env.CreateFrame = function(kind, name, parent, template)
         local o = New(kind, parent)
@@ -119,6 +135,10 @@ function FakeGame.New(options)
     env.GameTooltip = New("GameTooltip")
     function env.GameTooltip:SetText(text) game.tooltip = { text } end
     function env.GameTooltip:AddLine(text) table.insert(game.tooltip, text) end
+    function env.GameTooltip:SetHyperlink(link)   -- the game fills in the item: here, just its name
+        local id = tonumber(link:match("item:(%d+)"))
+        game.tooltip = { id and game.items[id] or link }
+    end
 
     env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 0, b = 1 } end })
     env.ChatTypeInfo = { GUILD = { r = 0, g = 1, b = 0 } }
@@ -130,6 +150,20 @@ function FakeGame.New(options)
     env.SOUNDKIT = { IG_CHARACTER_INFO_TAB = 1 }
     env.SlashCmdList = {}
     env.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+    -- Runs fn after the game's own function, with the same arguments:
+    -- hooksecurefunc(table, "Name", fn), or hooksecurefunc("GlobalName", fn).
+    env.hooksecurefunc = function(a, b, c)
+        local where, name, fn = a, b, c
+        if type(a) == "string" then where, name, fn = env, a, b end
+        local original = assert(where[name], "nothing to hook: " .. tostring(name))
+        where[name] = function(...)
+            local results = { original(...) }
+            fn(...)
+            return unpack(results)
+        end
+    end
+    -- Shift-clicking an item calls this to put its link in the chat box (see game.ShiftClickItem).
+    env.ChatFrameUtil = { InsertLink = function() return false end }
     env.print = function(...)
         local parts = {}
         for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
@@ -184,9 +218,55 @@ function FakeGame.New(options)
         local line = skillLines[i]
         return line[1], line[2], nil, line[3], nil, nil, line[4]
     end
-    if options.gameNames then
-        env.C_TradeSkillUI = { GetTradeSkillDisplayName = function(id) return options.gameNames[id] end }
+    -- The open profession window (game.tradeSkill), and the names of professions.
+    local function Recipe(id)
+        for _, recipe in ipairs(game.tradeSkill.recipes or {}) do
+            if recipe.id == id then return recipe end
+        end
     end
+    env.C_TradeSkillUI = {
+        GetAllRecipeIDs = function()
+            local ids = {}
+            for _, recipe in ipairs(game.tradeSkill.recipes or {}) do table.insert(ids, recipe.id) end
+            return ids
+        end,
+        GetRecipeInfo = function(id)
+            local recipe = Recipe(id)
+            return recipe and { recipeID = id, learned = recipe.learned }
+        end,
+        GetRecipeSchematic = function(id)
+            local recipe = Recipe(id)
+            return recipe and { recipeID = id, outputItemID = recipe.output }
+        end,
+        IsTradeSkillLinked = function() return game.tradeSkill.linked == true end,
+        IsTradeSkillGuild = function() return false end,
+        GetBaseProfessionInfo = function() return { professionName = game.tradeSkill.name } end,
+    }
+    if options.gameNames then
+        env.C_TradeSkillUI.GetTradeSkillDisplayName = function(id) return options.gameNames[id] end
+    end
+
+    ---------------------------------------------------------------- items
+    -- An item's link, the way the game makes it: white, like most potions and bags.
+    function game.ItemLink(id)
+        return "|cffffffff|Hitem:" .. id .. "::::::::20:::::|h[" .. game.items[id] .. "]|h|r"
+    end
+    env.C_Item = {
+        GetItemInfo = function(id)   -- name 1st, link 2nd; nothing while the game doesn't know it
+            id = tonumber(id)
+            if game.items[id] and not game.loading[id] then
+                return game.items[id], game.ItemLink(id)
+            end
+        end,
+        GetItemInfoInstant = function(id)   -- the icon is the 5th value; known even while loading
+            id = tonumber(id)
+            if game.items[id] then
+                return id, "Consumable", "Potion", "", "icon-" .. id
+            end
+        end,
+        GetItemCount = function(id) return game.bags[id] or 0 end,
+        RequestLoadItemDataByID = function() end,
+    }
     local dungeons = options.dungeons or {}
     env.C_LFGList = {
         GetAvailableActivities = function()
@@ -244,7 +324,7 @@ function FakeGame.New(options)
         game.tooltip = {}
         if frame._scripts.OnEnter then frame._scripts.OnEnter(frame) end
     end
-    -- The window's tabs: 1 Dungeons, 2 Professions.
+    -- The window's tabs: 1 Dungeons, 2 Professions, 3 Wishes.
     function game.Tab(index)
         return env["IPforEVERWindowTab" .. index]
     end
@@ -252,11 +332,20 @@ function FakeGame.New(options)
     function game.PlayerRow(name)
         return game.Find(function(o) return rawget(o, "playerName") == name and o:IsVisible() end)
     end
-    -- Every text you can see in the window right now, without color codes.
+    -- Shift-clicks an item in your bags: the game offers its link to whatever
+    -- takes links (the chat box, or an addon's box that has the focus).
+    function game.ShiftClickItem(id)
+        env.ChatFrameUtil.InsertLink(game.ItemLink(id))
+    end
+    -- Presses Enter in an edit box.
+    function game.PressEnter(box)
+        assert(box._scripts.OnEnterPressed, "Enter does nothing here")(box)
+    end
+    -- Every text you can see in the window right now (labels and buttons), without color codes.
     function game.Texts()
         local texts = {}
         for _, o in ipairs(game.frames) do
-            if o._kind == "FontString" and o:IsVisible() and o._text ~= "" then
+            if (o._kind == "FontString" or o._kind == "Button") and o:IsVisible() and o._text ~= "" then
                 table.insert(texts, FakeGame.Plain(o._text))
             end
         end
@@ -293,9 +382,10 @@ function FakeGame.New(options)
     return game
 end
 
--- Text without WoW's color codes: "|cff33ff99IPforEVER:|r hi" -> "IPforEVER: hi".
+-- Text without WoW's color codes and link codes, the way you see it:
+-- "|cff33ff99IPforEVER:|r hi" -> "IPforEVER: hi", "|Hitem:5631|h[Rage Potion]|h" -> "[Rage Potion]".
 function FakeGame.Plain(text)
-    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"))
 end
 
 -- Prints one check, lined up, and stops everything at the first one that's wrong.

@@ -52,6 +52,10 @@ events:RegisterEvent("PLAYER_LOGIN")          -- you are in the world, saved dat
 events:RegisterEvent("PLAYER_GUILD_UPDATE")   -- your guild info arrived or changed
 events:RegisterEvent("GUILD_ROSTER_UPDATE")   -- the server sent (part of) the guild roster
 events:RegisterEvent("SKILL_LINES_CHANGED")   -- you learned a profession or gained a skill point
+-- Your profession window opened, or its recipes changed. pcall: the game
+-- refuses events it doesn't know, and a missing one shouldn't stop the addon.
+pcall(events.RegisterEvent, events, "TRADE_SKILL_SHOW")
+pcall(events.RegisterEvent, events, "TRADE_SKILL_LIST_UPDATE")
 
 events:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
@@ -72,6 +76,12 @@ events:SetScript("OnEvent", function(self, event)
         ns.RefreshWindow()
     elseif event == "SKILL_LINES_CHANGED" and ns.db then
         if ns.ReadOwnProfessions() then
+            ns.RefreshWindow()
+        end
+    elseif (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE") and ns.db then
+        -- What can you make now? Maybe something a guild member wishes for (WishesTab.lua).
+        if ns.ReadOwnRecipes() then
+            ns.TellWishesForYou()
             ns.RefreshWindow()
         end
     end
@@ -101,6 +111,7 @@ SlashCmdList["IPFOREVER"] = function(msg)
             { ns.Planner, ns.DefinePlannerTests },
             { ns.Professions, ns.DefineProfessionsTests },
             { ns.Sharing, ns.DefineSharingTests },
+            { ns.Wishes, ns.DefineWishesTests },
         }, ns.Say)
     else
         ns.Say(L["Commands:"])

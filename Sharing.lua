@@ -5,10 +5,12 @@
 -- outside the game too (see Tests/SharingTests.lua). Comm.lua does the
 -- actual sending and receiving in the game.
 --
--- Three kinds of records are shared, each with a time of its own:
+-- Five kinds of records are shared, each with a time of its own:
 --   P  a player's professions, as their own game read them   (professions, professionsTime)
 --   T  the times a player can usually play                   (slots, slotsTime)
 --   N  the dungeons a player still needs                     (needs, needsTime)
+--   W  what a player wishes for (see Wishes.lua)              (wishes, wishesTime)
+--   B  what a player promised to bring for others' wishes     (promises, promisesTime)
 --
 -- How it works:
 --   * Each player's own game reads their professions (Data.lua) and shares
@@ -32,6 +34,10 @@
 --                                            "T	Halsin Pierog	1796000000	evening=24;late=5"
 --   N <name> <time> <dungeon>,...            the dungeons a player still needs (Group Finder IDs):
 --                                            "N	Halsin Pierog	1796000000	799,1982"
+--   W <name> <time> <item>:<count>,...       a player's wishes: 5 Rage Potions, 20 Mageroyal:
+--                                            "W	Ben Jones	1796000000	785:20,5631:5"
+--   B <name> <time> <wisher>:<item>;...      what a player promised to bring, to whom:
+--                                            "B	Anna Smith	1796000000	Ben Jones:5631"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
 
@@ -192,14 +198,95 @@ local function ReadNeeds(text)
     return needs
 end
 
+-- The most wishes and promises one player can have (the same as in Wishes.lua),
+-- and how many of an item one may wish for.
+local MAX_WISHES, MAX_PROMISES, MAX_COUNT = 12, 5, 200
+
+-- { [5631] = 5, [785] = 20 } -> "785:20,5631:5", smallest item ID first.
+local function WishesText(wishes)
+    local ids = {}
+    for id in pairs(wishes or {}) do
+        table.insert(ids, id)
+    end
+    table.sort(ids)
+    local parts = {}
+    for _, id in ipairs(ids) do
+        table.insert(parts, id .. ":" .. wishes[id])
+    end
+    return table.concat(parts, ",")
+end
+
+-- "785:20,5631:5" -> { [785] = 20, [5631] = 5 }
+local function ReadWishes(text)
+    local wishes = {}
+    local parts = Split(text, ",")
+    if #parts > MAX_WISHES then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local idText, countText = part:match("^(%d+):(%d+)$")
+        local id, count = WholeNumber(idText), WholeNumber(countText)
+        if not (id and count) or count < 1 or count > MAX_COUNT then
+            return nil
+        end
+        wishes[id] = count
+    end
+    return wishes
+end
+
+-- { ["Ben Jones"] = { [5631] = true } } -> "Ben Jones:5631": by wisher A to Z, then item ID.
+local function PromisesText(promises)
+    local wishers = {}
+    for wisher in pairs(promises or {}) do
+        table.insert(wishers, wisher)
+    end
+    table.sort(wishers, NameLess)
+    local parts = {}
+    for _, wisher in ipairs(wishers) do
+        local ids = {}
+        for id in pairs(promises[wisher]) do
+            table.insert(ids, id)
+        end
+        table.sort(ids)
+        for _, id in ipairs(ids) do
+            table.insert(parts, wisher .. ":" .. id)
+        end
+    end
+    return table.concat(parts, ";")
+end
+
+-- "Ben Jones:5631;Carl:785" -> { ["Ben Jones"] = { [5631] = true }, Carl = { [785] = true } }
+local function ReadPromises(text)
+    local promises = {}
+    local parts = Split(text, ";")
+    if #parts > MAX_PROMISES then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local wisher, idText = part:match("^(.+):(%d+)$")
+        local id = WholeNumber(idText)
+        if not (wisher and id) then
+            return nil
+        end
+        promises[wisher] = promises[wisher] or {}
+        promises[wisher][id] = true
+    end
+    return promises
+end
+
 -- Where each kind lives in a saved player, and how it's written.
 -- fromGame: your own game reads it, so nobody else can tell you yours.
 local KINDS = {
     P = { data = "professions", time = "professionsTime", Text = ProfessionsText, Read = ReadProfessions, fromGame = true },
     T = { data = "slots",       time = "slotsTime",       Text = SlotsText,       Read = ReadSlots },
     N = { data = "needs",       time = "needsTime",       Text = NeedsText,       Read = ReadNeeds },
+    W = { data = "wishes",      time = "wishesTime",      Text = WishesText,      Read = ReadWishes },
+    B = { data = "promises",    time = "promisesTime",    Text = PromisesText,    Read = ReadPromises },
 }
-local KIND_ORDER = { "P", "T", "N" }
+local KIND_ORDER = { "P", "T", "N", "W", "B" }
+
+-- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B" }.
+Sharing.KIND_ORDER = KIND_ORDER
 
 ---------------------------------------------------------------------------
 -- The messages
@@ -306,7 +393,7 @@ function Sharing.Apply(players, message, me, now)
 end
 
 -- Every record we can pass on: those that came from the player themselves,
--- of guild members, A to Z by name, then professions, times, dungeons:
+-- of guild members, A to Z by name, then by kind (professions, times, dungeons, wishes, promises):
 --   { { kind = "P", name = "Anna" }, { kind = "T", name = "Anna" }, ... }
 function Sharing.AllShared(players)
     local names = {}
@@ -331,7 +418,8 @@ end
 -- Entering free times and dungeons in the window
 ---------------------------------------------------------------------------
 
--- Call after changing a player's free times ("T") or dungeons ("N") in the window.
+-- Call after changing a player's free times ("T"), dungeons ("N"), wishes ("W")
+-- or promises ("B") in the window.
 -- isYours: the player is you (or another of your characters). Then it gets a
 -- time, later than its last one, so it's shared and wins. Otherwise it's
 -- entered by hand: not shared, and replaced when their own record arrives.

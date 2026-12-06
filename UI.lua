@@ -1,12 +1,12 @@
 -- UI.lua
 -- The window: players on the left, and tabs along the bottom (Dungeons,
--- Professions) that change what the right-hand side shows.
+-- Professions, Wishes) that change what the right-hand side shows.
 --
 -- Click a player to fill in what you know about them.
 -- Click "Everyone" to see the whole guild at once.
 --
--- Each tab's page lives in its own file (DungeonsTab.lua, ProfessionsTab.lua)
--- and uses the helpers in ns.UI below.
+-- Each tab's page lives in its own file (DungeonsTab.lua, ProfessionsTab.lua,
+-- WishesTab.lua) and uses the helpers in ns.UI below.
 
 local _, ns = ...
 local Planner = ns.Planner

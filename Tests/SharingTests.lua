@@ -135,6 +135,75 @@ local function DefineTests(Sharing, test, expect)
         expect(#Sharing.Encode("N", name, player) <= 255, true)
     end)
 
+    ---------------------------------------------------------------------------
+    -- The messages: wishes (W) and promises to bring them (B)
+    ---------------------------------------------------------------------------
+
+    local RAGE_POTION, MAGEROYAL, LINEN_BAG = 5631, 785, 4238
+
+    test("Encode W writes a player's wishes: item ID and how many, smallest ID first", function()
+        local player = { wishes = { [RAGE_POTION] = 5, [MAGEROYAL] = 20 }, wishesTime = 1796000000 }
+        expect(Sharing.Encode("W", "Ben Jones", player), "W\tBen Jones\t1796000000\t785:20,5631:5")
+    end)
+
+    test("Encode B writes what a player promised to bring: whose wish, which item", function()
+        local player = { promises = { ["Ben Jones"] = { [RAGE_POTION] = true },
+                                      ["Anna Smith"] = { [LINEN_BAG] = true, [MAGEROYAL] = true } },
+                         promisesTime = 1796000000 }
+        expect(Sharing.Encode("B", "Halsin Pierog", player),
+            "B\tHalsin Pierog\t1796000000\tAnna Smith:785;Anna Smith:4238;Ben Jones:5631")
+    end)
+
+    test("Shared wishes and promises read back the same", function()
+        local player = { wishes = { [RAGE_POTION] = 5, [MAGEROYAL] = 20 }, wishesTime = 300,
+                         promises = { ["Ben Jones"] = { [RAGE_POTION] = true, [LINEN_BAG] = true } }, promisesTime = 400 }
+        expect(Sharing.Decode(Sharing.Encode("W", "Anna", player)),
+            { kind = "W", owner = "Anna", time = 300, data = player.wishes })
+        expect(Sharing.Decode(Sharing.Encode("B", "Anna", player)),
+            { kind = "B", owner = "Anna", time = 400, data = player.promises })
+        expect(Sharing.Decode("W\tAnna\t300\t"), { kind = "W", owner = "Anna", time = 300, data = {} })
+        expect(Sharing.Decode("B\tAnna\t300\t"), { kind = "B", owner = "Anna", time = 300, data = {} })
+    end)
+
+    test("A full wishlist and every promise allowed fit in one message each, even with long names", function()
+        local wishes, promises = {}, {}
+        for i = 1, 12 do   -- Wishes.MAX_WISHES, with item IDs as long as Forever's get
+            wishes[250000 + i] = 200
+        end
+        for i = 1, 5 do    -- Wishes.MAX_PROMISES, each to someone with a long name
+            promises["Isabella Vonkastilien-Realm " .. i] = { [250000 + i] = true }
+        end
+        local player = { wishes = wishes, wishesTime = 1796000000, promises = promises, promisesTime = 1796000000 }
+        local name = "Isabella Vonkastilien-Some Realm"
+        expect(#Sharing.Encode("W", name, player) <= 255, true)
+        expect(#Sharing.Encode("B", name, player) <= 255, true)
+    end)
+
+    test("Decode turns away broken wishes and promises", function()
+        expect(Sharing.Decode("W\tBen\t100\t5631"), nil)                -- how many is missing
+        expect(Sharing.Decode("W\tBen\t100\t5631:0"), nil)              -- none
+        expect(Sharing.Decode("W\tBen\t100\t5631:201"), nil)            -- more than anyone may wish for
+        expect(Sharing.Decode("W\tBen\t100\t5631:5,,785:1"), nil)       -- an empty part
+        expect(Sharing.Decode("B\tBen\t100\t:5631"), nil)               -- whose wish is missing
+        expect(Sharing.Decode("B\tBen\t100\tAnna:x"), nil)              -- the item isn't a number
+        expect(Sharing.Decode("B\tBen\t100\tAnna"), nil)
+        local many = {}
+        for i = 1, 13 do table.insert(many, i .. ":1") end
+        expect(Sharing.Decode("W\tBen\t100\t" .. table.concat(many, ",")), nil)   -- more wishes than allowed
+        many = {}
+        for i = 1, 6 do table.insert(many, "Anna:" .. i) end
+        expect(Sharing.Decode("B\tBen\t100\t" .. table.concat(many, ";")), nil)   -- more promises than allowed
+    end)
+
+    test("Apply takes in wishes and promises like the other kinds", function()
+        local players = { Ben = { slots = {}, needs = {} } }
+        expect(Sharing.Apply(players, { kind = "W", owner = "Ben", time = 100, data = { [RAGE_POTION] = 5 } }, "Me", NOW), "stored")
+        expect(players.Ben.wishes, { [RAGE_POTION] = 5 })
+        expect(players.Ben.wishesTime, 100)
+        expect(Sharing.Apply(players, { kind = "B", owner = "Ben", time = 100, data = { Anna = { [785] = true } } }, "Me", NOW), "stored")
+        expect(players.Ben.promises, { Anna = { [785] = true } })
+    end)
+
     test("A record too long for one message isn't sent at all (the game would refuse it)", function()
         local needs = {}
         for id = 1000, 1060 do

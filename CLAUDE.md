@@ -14,11 +14,11 @@ that a beginner can follow.
 
 Files load in the order `IPforEVER.toc` lists them, and share one table: `local _, ns = ...`.
 
-- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`. Each ends with
+- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua`. Each ends with
   `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
-- **Game side:** `Data.lua` (saved data, roster, reading the game), `UI.lua` (window, player list,
-  tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `Comm.lua` (addon messages), `Main.lua` (events,
-  minimap button, `/ip` commands).
+- **Game side:** `Data.lua` (saved data, roster, reading the game: professions, items, recipes), `UI.lua`
+  (window, player list, tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `WishesTab.lua`, `Comm.lua` (addon
+  messages), `Main.lua` (events, minimap button, `/ip` commands).
 - **Tests:** `Tests/Harness.lua` and one `Tests/<Name>Tests.lua` per logic file (in the TOC, for `/ip test`);
   not in the TOC: `Tests/run.lua`, `Tests/FakeGame.lua` (a fake WoW), and the two tests that run the whole
   addon in it, `Tests/WindowTest.lua` and `Tests/GuildSimulation.lua`.
@@ -74,6 +74,12 @@ docs don't always apply.
   Test new matching code with a German name. `GetProfessions` returns nil gaps: walk `select("#", ...)`.
 - **Secret values:** some game values can't be used by addons (in combat, in dungeons). Pass game
   values through `ns.Plain`, which turns them into nil.
+- **Items:** `GetItemInfo`, `GetItemInfoInstant` and `GetItemCount` are only under `C_Item`. The name is nil
+  until the game has seen the item: `ns.ItemInfo` asks the server, and `GET_ITEM_INFO_RECEIVED` follows.
+- **Shift-clicked links** go through `ChatFrameUtil.InsertLink` (older clients: `ChatEdit_InsertLink`):
+  hook it with `hooksecurefunc`, never replace it.
+- **New events:** register ones that may not exist on Forever with `pcall(frame.RegisterEvent, frame, "X")`:
+  the game refuses unknown events with an error.
 - **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
 - **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
   directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
@@ -84,8 +90,10 @@ docs don't always apply.
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `professionsTime`, `slotsTime` and `needsTime` set means "from the player themselves, shareable"; nil
-  means entered by hand for someone else. Hand changes for others must clear them (`Sharing.Entered`).
+- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime` and `promisesTime` set means "from the player
+  themselves, shareable"; nil means entered by hand for someone else. Hand changes for others must clear
+  them (`Sharing.Entered`). Wishes and promises can only be made for your own characters.
+- `crafts` (your characters only): what each profession can make, read from its window. Never shared.
 - `yourCharacters`: your account's characters, played since 0.5 (`ns.IsYours`). What you enter for them
   is yours to share.
 
@@ -93,7 +101,8 @@ docs don't always apply.
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Three kinds of records (`P` professions, `T` free times, `N` dungeons still needed) and the request `R`.
+- Five kinds of records (`P` professions, `T` free times, `N` dungeons still needed, `W` wishes, `B`
+  promises to bring a wish) and the request `R`.
   Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
   in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
 - Every message is 255 characters or less.

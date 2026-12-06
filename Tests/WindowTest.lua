@@ -1,8 +1,9 @@
 -- Tests/WindowTest.lua
 -- Opens the addon's window in a fake game (Tests/FakeGame.lua) and clicks
--- through it like a player: both tabs, the Everyone view, entering times,
--- dungeons and professions by hand, tooltips, a player leaving the guild, the
--- minimap button and the /ip commands.
+-- through it like a player: all three tabs, the Everyone view, entering times,
+-- dungeons and professions by hand, making and promising wishes, chat
+-- messages, tooltips, a player leaving the guild, the minimap button and the
+-- /ip commands.
 --
 -- It does all of that twice: in an English game, then in a German one. In
 -- German, everything the window, its tooltips and its messages show must be
@@ -32,14 +33,17 @@ local Check = FakeGame.Check
 local SHOW = arg and arg[1] == "show"
 
 local ALCHEMY, LEATHERWORKING, TAILORING, HERBALISM, MINING, SKINNING, FIRST_AID = 171, 165, 197, 182, 186, 393, 129
+local RAGE_POTION, MAGEROYAL, LINEN_BAG, NO_SUCH_ITEM = 5631, 785, 4238, 999999
 
 -- What the game calls things, in each language. The addon gets these from
 -- the game; it doesn't translate them itself.
 local GAME_TEXTS = {
     enUS = { Tailoring = "Tailoring", Cooking = "Cooking", ["First Aid"] = "First Aid", Swords = "Swords",
-             Professions = "Professions", Deadmines = "The Deadmines" },
+             Professions = "Professions", Deadmines = "The Deadmines",
+             items = { [RAGE_POTION] = "Rage Potion", [MAGEROYAL] = "Mageroyal", [LINEN_BAG] = "Linen Bag" } },
     deDE = { Tailoring = "Schneiderei", Cooking = "Kochkunst", ["First Aid"] = "Erste Hilfe", Swords = "Schwerter",
-             Professions = "Berufe", Deadmines = "Die Todesminen" },
+             Professions = "Berufe", Deadmines = "Die Todesminen",
+             items = { [RAGE_POTION] = "Wuttrank", [MAGEROYAL] = "Maguskönigskraut", [LINEN_BAG] = "Leinenbeutel" } },
 }
 
 -- What English looks like, to find it in a German window: each English text
@@ -106,6 +110,8 @@ local function RunWindowTest(locale)
             [799] = { fullName = T.Deadmines, minLevelSuggestion = 17, maxLevelSuggestion = 24 },
             [816] = { fullName = "Stratholme", minLevelSuggestion = 58, maxLevelSuggestion = 60 },
         },
+        items = T.items,
+        bags = { [MAGEROYAL] = 7 },
     })
     local ns = game.ns
 
@@ -134,6 +140,15 @@ local function RunWindowTest(locale)
     end
     local function Cell(day, blockID)
         return game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end)
+    end
+    local function WishRow(wisher, itemID)
+        return game.Find(function(o)
+            local wish = rawget(o, "wish")
+            return wish and wish.wisher == wisher and wish.itemID == itemID and o:IsVisible()
+        end)
+    end
+    local function AddButton()
+        return game.Find(function(o) return o._kind == "Button" and o._text == ns.L["Add wish"] end)
     end
     local function EveryoneRow()
         return game.Find(function(o)
@@ -235,6 +250,115 @@ local function RunWindowTest(locale)
     game.Fire("SKILL_LINES_CHANGED")
     ns.ToggleWindow(); ns.ToggleWindow()
     Check("Closed and opened again: still on the last tab", game.selectedTab, 1)
+
+    -- The wishlist.
+    local item = T.items
+    game.Click(game.Tab(3))
+    Check("The Wishes tab opens", game.selectedTab, 3)
+    Check("Nobody wishes for anything yet", Shows(L["Nobody wishes for anything yet."]), true)
+    Check("No box to make a wish in the Everyone view", game.env.IPforEVERWishItem:IsVisible(), false)
+    Look("Wishes tab, Everyone, empty")
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    local itemBox, countBox = game.env.IPforEVERWishItem, game.env.IPforEVERWishCount
+    Check("Your own page has a box for the item", itemBox:IsVisible(), true)
+    game.ShiftClickItem(RAGE_POTION)
+    Check("A shift-click doesn't land in the box while you're not typing in it", itemBox:GetText(), "")
+    itemBox:SetFocus()
+    game.ShiftClickItem(RAGE_POTION)
+    Check("A shift-clicked item lands in the box you're typing in", itemBox:GetText(), game.ItemLink(RAGE_POTION))
+    countBox:SetText("5")
+    game.Click(AddButton())
+    local mine = ns.db.players["Kim Surname"]
+    Check("Add wish: you wish for 5 Rage Potions", mine.wishes and mine.wishes[RAGE_POTION], 5)
+    Check("... with a time, to be shared", mine.wishesTime, 1796000000)
+    Check("... and the boxes are empty again", itemBox:GetText() .. "/" .. countBox:GetText(), "/1")
+    Check("Your wish shows, with how many", Shows("[" .. item[RAGE_POTION] .. "]  x5"), true)
+    itemBox:SetText(" 785 "); countBox:SetText("20")
+    game.PressEnter(itemBox)
+    Check("A typed item ID works too, with Enter", mine.wishes[MAGEROYAL], 20)
+    game.printed = {}
+    itemBox:SetText(item[LINEN_BAG])
+    game.PressEnter(itemBox)
+    itemBox:SetText(tostring(NO_SUCH_ITEM))
+    game.PressEnter(itemBox)
+    Check("A name or a wrong ID isn't an item: chat says how it works",
+        #game.printed .. " " .. tostring(Has(game.printed, L["That's not an item. Shift-click one into the box, or type its item ID."])), "2 true")
+    Check("... and makes no wish", mine.wishes[NO_SUCH_ITEM], nil)
+    Look("Chat after a wish that isn't an item", game.printed)
+    Look("Wishes tab, you")
+    game.Hover(WishRow("Kim Surname", RAGE_POTION))
+    Check("Hovering a wish shows the item", game.tooltip[1], item[RAGE_POTION])
+    Check("... and how to take it off", Has(game.tooltip, L["Right-click: take it off your list"]), true)
+    Look("Tooltip of your wish", game.tooltip)
+    game.Click(WishRow("Kim Surname", MAGEROYAL), "RightButton")
+    Check("Right-click took the Mageroyal off your list", mine.wishes[MAGEROYAL], nil)
+
+    -- Ben's wish arrives from his own game; the game doesn't know the item's name yet.
+    game.loading[LINEN_BAG] = true
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000000\t4238:2,785:3", "GUILD", "Ben")
+    game.Click(game.PlayerRow("Ben"))
+    Check("Ben's wish shows while the item's name is on its way",
+        Shows(string.format(L["Item %d"], LINEN_BAG) .. "  x2"), true)
+    game.loading[LINEN_BAG] = nil
+    game.Fire("GET_ITEM_INFO_RECEIVED", LINEN_BAG, true)
+    Check("... and with its name once the game knows it", Shows("[" .. item[LINEN_BAG] .. "]  x2"), true)
+    Check("You have 7 Mageroyal: his wish for it says so", Shows(string.format(L["You have %d."], 7)), true)
+    Check("Ben's page has no box: wishes are each player's own", itemBox:IsVisible(), false)
+
+    -- You're a tailor: opening your Tailoring window finds that you can make his Linen Bag.
+    game.printed = {}
+    game.tradeSkill.name = T.Tailoring
+    game.tradeSkill.recipes = { { id = 3755, learned = true, output = LINEN_BAG }, { id = 3756, learned = false, output = 4240 } }
+    game.tradeSkill.linked = true
+    game.Fire("TRADE_SKILL_SHOW")
+    Check("Someone else's profession window (linked in chat) counts for nothing", mine.crafts, nil)
+    game.tradeSkill.linked = false
+    game.Fire("TRADE_SKILL_SHOW")
+    Check("Your own window: you can make Linen Bags", mine.crafts and mine.crafts[T.Tailoring][LINEN_BAG], true)
+    Check("... not what you haven't learned", mine.crafts[T.Tailoring][4240], nil)
+    local told = FakeGame.Plain(string.format(L["%s wishes for %s x%d: you can make it. Open /ip to promise it."],
+        "Ben", game.ItemLink(LINEN_BAG), 2))
+    Check("Chat tells you that you can make Ben's wish", Has(game.printed, told), true)
+    game.Fire("TRADE_SKILL_LIST_UPDATE")
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000001\t4238:3,785:3", "GUILD", "Ben")
+    local count = 0
+    for _, line in ipairs(game.printed) do
+        if FakeGame.Plain(line):find("[" .. item[LINEN_BAG] .. "]", 1, true) then count = count + 1 end
+    end
+    Check("... only once, however often the lists change", count, 1)
+    Look("Chat about wishes you can help with", game.printed)
+    Check("His page says you can make it", Shows(L["You can make it."]), true)
+    Look("Wishes tab, Ben")
+
+    game.Hover(WishRow("Ben", LINEN_BAG))
+    Check("Hovering his wish says a click promises it", Has(game.tooltip, L["Click: I'll bring it"]), true)
+    Look("Tooltip of Ben's wish", game.tooltip)
+    game.Click(WishRow("Ben", LINEN_BAG))
+    Check("A click promises to bring it", mine.promises and mine.promises.Ben and mine.promises.Ben[LINEN_BAG], true)
+    Check("... shared with the guild", mine.promisesTime, 1796000000)
+    Check("The wish says who brings it", Shows(string.format(L["Bringing it: %s"], "Kim Surname")), true)
+    Check("... and hovering it again says how to take that back", Has(game.tooltip, L["Click: take back your promise"]), true)
+    Look("Wishes tab, Ben, after promising")
+
+    game.Click(EveryoneRow())
+    Check("Everyone: the guild's wishes", Shows(L["What the guild wishes for"]), true)
+    Check("... with who wished for each", Shows(string.format(L["for %s"], "Ben")), true)
+    Check("... yours too", Shows(string.format(L["for %s"], "Kim Surname")), true)
+    Look("Wishes tab, Everyone")
+
+    -- Anna wishes for five things you have: chat names three, and counts the rest.
+    game.printed = {}
+    for _, id in ipairs({ 118, 765, 2447, 2449, 2450 }) do game.bags[id] = 1 end
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tAnna\t1796000000\t118:1,765:1,2447:1,2449:1,2450:1", "GUILD", "Anna")
+    Check("Many wishes you can help with: chat names three, then counts the rest",
+        #game.printed .. " " .. tostring(Has(game.printed, string.format(L["... and %d more you could help with. Open /ip to see them."], 2))),
+        "4 true")
+    Look("Chat about many wishes you can help with", game.printed)
+
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000002\t785:3", "GUILD", "Ben")
+    Check("Ben got his Linen Bag: your promise is dropped", mine.promises.Ben, nil)
+    Check("... and that's shared, so everyone knows", mine.promisesTime, 1796000001)
 
     local tooltip = {}
     game.minimapButton.OnTooltipShow({ AddLine = function(_, text) table.insert(tooltip, text) end })
