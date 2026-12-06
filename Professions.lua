@@ -7,10 +7,11 @@
 -- A player's professions are saved by skill line number:
 --   player.professions = { [186] = { max = 150, skill = 142 }, [182] = { max = 75 } }
 -- "max" is the rank's highest skill (75 Apprentice ... 300 Artisan).
--- "skill" is only there when it was read from the game (your own characters);
--- professions you enter by hand for others only have a rank.
+-- "skill" is there when it was read from the game. Versions before 0.7 let
+-- you enter professions by hand, with only a rank; those are gone now, except
+-- for your own characters' (Sharing.DropHandEntries), until your game reads them.
 -- player.professionsTime says when the player's own game read them (server
--- time, in seconds). It is nil when you entered them by hand. Sharing.lua
+-- time, in seconds). It is nil when they were entered by hand. Sharing.lua
 -- uses it to decide which data is newest.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
@@ -50,8 +51,7 @@ Professions.LIST = {
       icon = "Interface\\Icons\\Trade_Fishing", supplies = { 185 } },
 }
 
--- The ranks: each one raises the highest skill you can reach.
-Professions.RANKS = { 75, 150, 225, 300 }
+-- The ranks, by the highest skill each one lets you reach.
 local RANK_NAMES = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
 
 -- Look-ups, built once from the list above.
@@ -129,34 +129,6 @@ end
 -- What a player has of a profession: { max = 150, skill = 142 }, or nil.
 function Professions.Of(player, id)
     return player.professions and player.professions[id]
-end
-
--- One click on a profession: no rank -> Apprentice -> Journeyman -> Expert
--- -> Artisan -> no rank again. Returns the new rank's highest skill, or nil.
-function Professions.CycleRank(player, id)
-    player.professions = player.professions or {}
-    local current = player.professions[id]
-    local nextMax = Professions.RANKS[1]
-    if current then
-        nextMax = nil   -- past Artisan (or an odd number): back to none
-        for i, max in ipairs(Professions.RANKS) do
-            if max == current.max then
-                nextMax = Professions.RANKS[i + 1]
-            end
-        end
-    end
-    -- A rank picked by hand has no exact skill, so an old skill is dropped.
-    player.professions[id] = nextMax and { max = nextMax } or nil
-    player.professionsTime = nil   -- entered by hand now
-    return nextMax
-end
-
--- Takes a profession away from a player.
-function Professions.Remove(player, id)
-    if player.professions and player.professions[id] then
-        player.professions[id] = nil
-        player.professionsTime = nil   -- entered by hand now
-    end
 end
 
 -- How far someone is in a profession, for sorting: the exact skill if known, else the rank.

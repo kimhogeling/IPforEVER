@@ -2,7 +2,8 @@
 -- A guild of fake games, each running its own copy of the whole addon, joined
 -- by a fake guild channel. It plays out a few evenings (who is online when,
 -- skill-ups, free times entered in the window, an alt, a new computer, made-up
--- messages, German and French game clients, a wish) and checks that everyone
+-- messages, German and French game clients, a wish, hand entries from before
+-- 0.7) and checks that everyone
 -- ends up with the right professions, free times, dungeons, wishes and
 -- promises, without ever sending too fast.
 --
@@ -267,15 +268,22 @@ local chloe  = NewGame(ROSTER[5], { { "Minage", 60, 75 } },                     
                        { [186] = "Minage", [182] = "Herboristerie" })                           -- names them
 local martuk = NewGame(ROSTER[6], {})
 
+-- Halsin used a version before 0.7, where anyone could enter anyone's data.
+-- He entered Ben's Mining and Anna's Monday afternoon by hand.
+saved["Halsin Pierog"] = { players = {
+    ["Ben Jones"]  = { slots = {}, needs = {}, professions = { [MINING] = { max = 75 } } },
+    ["Anna Smith"] = { slots = { ["1:afternoon"] = true }, needs = {} },
+} }
+
 print("Evening 1: Halsin and Anna online together")
 LogIn(halsin)
-halsin.ns.Professions.CycleRank(halsin.ns.db.players["Ben Jones"], MINING)   -- Halsin enters Ben by hand
+Check("Halsin's old hand entry for Ben's Mining is gone", Skill(halsin, "Ben Jones", MINING), "-")
+Check("... and the one for Anna's Monday", Free(halsin, "Anna Smith", "1:afternoon"), false)
 LogIn(anna)
 Run(60)
 Check("Halsin got Anna's Alchemy", Skill(halsin, "Anna Smith", ALCHEMY), "120/150")
 Check("Anna got Halsin's Leatherworking", Skill(anna, "Halsin Pierog", LEATHERWORKING), "89/150")
 Check("Halsin's own data is still his own", Skill(halsin, "Halsin Pierog", SKINNING), "119/150")
-Check("Ben is still entered by hand at Halsin", Skill(halsin, "Ben Jones", MINING), "hand 75")
 
 print("Evening 2: Anna is gone; Ben comes online and meets only Halsin")
 LogOut(anna)
@@ -284,7 +292,7 @@ LogIn(ben)
 Run(60)
 Check("Ben got Anna's Alchemy, passed on by Halsin", Skill(ben, "Anna Smith", ALCHEMY), "120/150")
 Check("Ben got Halsin's Skinning", Skill(ben, "Halsin Pierog", SKINNING), "119/150")
-Check("Halsin got Ben's Mining, replacing his hand entry", Skill(halsin, "Ben Jones", MINING), "200/225")
+Check("Halsin got Ben's Mining, from Ben's own game", Skill(halsin, "Ben Jones", MINING), "200/225")
 
 print("Halsin skins a few more wolves")
 halsin.profs[2][2] = 120; halsin.Fire("SKILL_LINES_CHANGED")
@@ -374,16 +382,19 @@ Check("Halsin's own page says the guild sees it",
     #halsin.Visible("Guild members with IPforEVER see them."), 1)
 ShowDungeons(halsin, "Martuk Pierog")
 ClickTime(halsin, 5, "late")             -- and for his alt: Friday 21-24
+halsin.Click(halsin.Tab(2))
+Check("Martuk's Professions page says they're read when Halsin plays him",
+    #halsin.Visible("One of your characters: read from the game when you play Martuk Pierog."), 1)
 ShowDungeons(ben, "Ben Jones")
 ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
 ShowDungeons(ben, "Anna Smith")
-ClickTime(ben, 1, "afternoon")           -- Ben enters Anna by hand: Monday 14-18
+ClickTime(ben, 1, "afternoon")           -- Ben tries Anna's Monday 14-18
+Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:afternoon"), false)
 Run(60)
 Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
 Check("Ben got that Halsin needs Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), true)
 Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:late"), true)
 Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
-Check("Ben's hand entry for Anna stayed at Ben's", Free(halsin, "Anna Smith", "1:afternoon"), false)
 ShowDungeons(ben, "Halsin Pierog")
 for _, text in ipairs(ben.Visible("Shared by")) do print("   " .. text) end
 Check("Ben's window says Halsin shared it", #ben.Visible("Shared by Halsin Pierog's own IPforEVER, "), 1)
@@ -392,7 +403,6 @@ print("Anna comes online with her times from the older version")
 LogIn(anna)
 Run(60)
 Check("Ben got Anna's Wednesday evening", Free(ben, "Anna Smith", "3:evening"), true)
-Check("... which replaced his hand entry", Free(ben, "Anna Smith", "1:afternoon"), false)
 
 print("Made-up free times for Halsin: his game corrects them")
 online["Anna Smith"].env.C_ChatInfo.SendAddonMessage("IPforEVER",

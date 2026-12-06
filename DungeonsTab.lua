@@ -1,9 +1,10 @@
 -- DungeonsTab.lua
 -- The Dungeons tab: the week at the top, the dungeons below.
 --
--- For one player: click the times they can usually play, and tick the
--- dungeons they still need. Yours are shared with the guild (Comm.lua); what
--- you enter for others stays on your computer until their own arrives.
+-- For you (and your other characters): click the times you can usually play,
+-- and tick the dungeons you still need. They're shared with the guild
+-- (Comm.lua). Everyone else's come from their own IPforEVER: you can look at
+-- them, not change them.
 -- For Everyone: the week counts who is free when; click a time to see who is
 -- free then and what they still need.
 
@@ -62,12 +63,20 @@ local function CountColor(count)
     return 0.12, 0.12, 0.12        -- nobody: dark
 end
 
--- Clicking a cell: for a player, free <-> not free.
+-- True when the page shows one of your characters: only then can you change it.
+local function ShowsYours()
+    return UI.selectedName ~= nil and ns.IsYours(UI.selectedName)
+end
+
+-- Clicking a cell: for you, free <-> not free.
 -- In the Everyone view: pick that time to plan it (click again to let go).
 local function OnCellClick(cell)
     if UI.selectedName then
+        if not ShowsYours() then
+            return   -- someone else's week: only they can change it
+        end
         Planner.ToggleSlot(ns.db.players[UI.selectedName], cell.day, cell.blockID)
-        ns.Entered(UI.selectedName, "T")   -- yours are shared with the guild (Comm.lua)
+        ns.Entered(UI.selectedName, "T")   -- shared with the guild (Comm.lua)
     elseif selectedSlot and selectedSlot.day == cell.day and selectedSlot.blockID == cell.blockID then
         selectedSlot = nil
     else
@@ -205,7 +214,7 @@ local function GetDungeonRow(index)
         row.names:SetWordWrap(true)
 
         row:SetScript("OnClick", function(self)
-            if UI.selectedName and self.dungeonID then
+            if ShowsYours() and self.dungeonID then
                 Planner.ToggleNeed(ns.db.players[UI.selectedName], self.dungeonID)
                 ns.Entered(UI.selectedName, "N")
                 ns.RefreshWindow()
@@ -222,7 +231,10 @@ end
 ---------------------------------------------------------------------------
 
 local function RefreshGrid()
+    -- Someone else's week doesn't take the mouse: no highlight, nothing to click.
+    local clickable = UI.selectedName == nil or ShowsYours()
     for _, cell in ipairs(cells) do
+        cell:EnableMouse(clickable)
         if UI.selectedName then
             local player = ns.db.players[UI.selectedName]
             if Planner.IsFree(player, cell.day, cell.blockID) then
@@ -244,8 +256,8 @@ local function RefreshGrid()
     end
 end
 
--- What the line under the grid says for one player: how to fill in their
--- week, and whether the guild sees it.
+-- What the line under the grid says for one player: how to fill in your
+-- week, or where someone else's came from.
 local function PlayerInfoText(name)
     local player = ns.db.players[name]
     if ns.IsYours(name) then
@@ -255,10 +267,9 @@ local function PlayerInfoText(name)
     if shared > 0 then
         -- Shared by their own addon: how long ago they last changed it.
         local age = Sharing.AgeText(GetServerTime() - shared, L)
-        return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age)
-            .. "|r " .. L["Changes you make here only last until they share again."]
+        return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age) .. "|r"
     end
-    return string.format(L["Click the times %s can usually play, and tick the dungeons they still need."],
+    return string.format(L["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."],
         UI.ShortName(name))
 end
 
@@ -279,7 +290,7 @@ local function RefreshInfo()
             info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
                 SlotText(best.day, best.blockID), #best.names))
         else
-            info:SetText(L["Nobody has times entered yet. Click a player on the left to fill in their week."])
+            info:SetText(L["Nobody has shared times yet. Click your name on the left to enter yours."])
         end
     end
 end
@@ -300,12 +311,18 @@ local function RefreshDungeons()
 
     if UI.selectedName then
         -- One player: every dungeon, with a tick where they still need it.
+        -- Only yours can be ticked and unticked.
         local player = ns.db.players[UI.selectedName]
-        dungeonTitle:SetText(string.format(L["Dungeons %s still needs (click to tick)"], UI.ShortName(UI.selectedName)))
+        local yours = ShowsYours()
+        if yours then
+            dungeonTitle:SetText(string.format(L["Dungeons %s still needs (click to tick)"], UI.ShortName(UI.selectedName)))
+        else
+            dungeonTitle:SetText(string.format(L["Dungeons %s still needs"], UI.ShortName(UI.selectedName)))
+        end
         for i, dungeon in ipairs(dungeons) do
             local row = GetDungeonRow(i)
             row:Show()
-            row:EnableMouse(true)   -- clickable: ticks and unticks
+            row:EnableMouse(yours)   -- yours are clickable: ticks and unticks
             row.dungeonID = dungeon.id
             row.box:Show()
             row.check:SetShown(Planner.Needs(player, dungeon.id))
@@ -365,7 +382,7 @@ local function RefreshDungeons()
             elseif selectedSlot then
                 emptyText = L["The players free then have no dungeons ticked."]
             else
-                emptyText = L["No dungeons ticked yet. Click a player on the left and tick the dungeons they still need."]
+                emptyText = L["No dungeons ticked yet. Click your name on the left and tick the ones you still need."]
             end
         end
     end

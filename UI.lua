@@ -2,7 +2,7 @@
 -- The window: players on the left, and tabs along the bottom (Dungeons,
 -- Professions, Wishes) that change what the right-hand side shows.
 --
--- Click a player to fill in what you know about them.
+-- Click a player to see what they shared; on your own name, you fill in yours.
 -- Click "Everyone" to see the whole guild at once.
 --
 -- Each tab's page lives in its own file (DungeonsTab.lua, ProfessionsTab.lua,

@@ -428,6 +428,31 @@ local function DefineTests(Sharing, test, expect)
         expect(Sharing.ClaimOldEntries(player, NOW), false)
     end)
 
+    test("DropHandEntries: what was entered by hand for others goes, what they shared stays", function()
+        local players = {
+            Anna = Planner({ ["3:evening"] = true }, nil, { [DEADMINES] = true }, 100),   -- times by hand, dungeons hers
+            Ben  = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil),                  -- professions by hand
+            Carl = NewPlayer({ [LEATHERWORKING] = { max = 75, skill = 10 } }, 100),      -- his own
+        }
+        expect(Sharing.DropHandEntries(players, {}), 2)
+        expect(players.Anna.slots, {})
+        expect(players.Anna.needs, { [DEADMINES] = true })
+        expect(players.Ben.professions, {})
+        expect(players.Carl.professions, { [LEATHERWORKING] = { max = 75, skill = 10 } })
+        expect(Sharing.DropHandEntries(players, {}), 0)   -- nothing left to drop
+    end)
+
+    test("DropHandEntries keeps everything of your own characters, shared yet or not", function()
+        local players = {
+            Me  = Planner({ ["3:evening"] = true }, nil, { [DEADMINES] = true }, nil),
+            Alt = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil),
+        }
+        expect(Sharing.DropHandEntries(players, { Me = true, Alt = true }), 0)
+        expect(players.Me.slots, { ["3:evening"] = true })
+        expect(players.Me.needs, { [DEADMINES] = true })
+        expect(players.Alt.professions, { [LEATHERWORKING] = { max = 75 } })
+    end)
+
     ---------------------------------------------------------------------------
     -- The outbox: messages waiting to be sent, one at a time
     ---------------------------------------------------------------------------

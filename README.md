@@ -15,18 +15,19 @@ the German window.
 
 ### Dungeons
 
-- Pick a player and click the times they can usually play. Then tick the dungeons they still need.
+- Pick your name and click the times you can usually play. Then tick the dungeons you still need.
 - Pick **Everyone** to see how many players are free at each time.
 - Click a time to see who is free then, and which dungeons those players need most.
-- Your own times and dungeons are shared with the guild (see below). What you enter for someone else
-  stays on your computer, until their own arrive.
+- Your times and dungeons are shared with the guild (see below). Everyone enters their own: on someone
+  else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
 
 ![The Dungeons tab in German for Everyone (Alle): a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
 
 ### Professions
 
-- Pick a player and click a profession to raise its rank (Apprentice → Journeyman → Expert → Artisan). Right-click removes it.
-- Your own characters fill themselves in from the game whenever you play them.
+- Your characters fill themselves in from the game whenever you play them, and are shared with the guild.
+- Pick a player to see their professions and skills, as their own IPforEVER shared them. There's nothing
+  to click: only a player's own game knows their professions.
 - **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
 
 ![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
@@ -54,8 +55,10 @@ Everyone who installs IPforEVER shares their own data automatically: the profess
 from the game, the free times and dungeons they enter for themselves on the Dungeons tab, and their wishes
 and promises. It goes over the guild's hidden addon channel. Nobody sees these messages in chat.
 
-- **The newest data wins.** Each piece of data comes with the time it was read or entered. What you enter
-  by hand for someone else is never sent, and it's replaced as soon as that player's own data arrives.
+- **Everyone enters their own.** You can only change your own characters' free times, dungeons and wishes.
+  Versions before 0.7 let you type in other players' data too. That was never shared, and it's removed when
+  you log in with 0.7 or newer.
+- **The newest data wins.** Each piece of data comes with the time it was read or entered.
 - **Messages only reach players who are online.** The server doesn't keep them. But every addon passes
   on what it knows: when someone comes online, it asks the others, and they answer with the newest data
   they have. So you get a colleague's data even if you never play at the same time, as long as
@@ -152,13 +155,15 @@ lua Tests/GuildSimulation.lua
 - **`Tests/run.lua`** tests the rules one at a time: the logic files, and that every text has its German version.
   `/ip test` runs the same tests in the game.
 - **`Tests/WindowTest.lua`** opens the window in a fake game and clicks through it like a player: all three
-  tabs, entering times, dungeons and professions, making and promising wishes (shift-clicking an item, too),
+  tabs, entering your own times and dungeons (and that others' can't be clicked), shared professions,
+  making and promising wishes (shift-clicking an item, too),
   tooltips, chat messages, someone leaving the guild, the minimap button and `/ip`. It does that in an English game and then in a German one, and fails if any English is left in the
   German window. `lua Tests/WindowTest.lua show` also prints every text it sees, handy for proofreading
   the German. Run it whenever you change the window or its texts.
 - **`Tests/GuildSimulation.lua`** plays out a few evenings in a guild of fake games. Each one runs the whole
   addon, and they're joined by a fake guild channel with the server's speed limit. It checks that
-  professions, free times, dungeons, wishes and promises get passed on, that an alt's and a new computer's work, that made-up
+  professions, free times, dungeons, wishes and promises get passed on, that an alt's and a new computer's work,
+  that hand entries from before 0.7 are removed at login, that made-up
   messages don't stick, that German and French game clients work, and that nobody ever sends too fast. It stops at the first wrong result and prints
   `WRONG: <what it got>, expected <what it should be>`. Run it whenever you change sharing (`Comm.lua`,
   `Sharing.lua`, `Data.lua`). The comments at its top explain how to add a scenario.
@@ -207,8 +212,7 @@ That includes an AI assistant helping you. In short:
   themselves, or for another of their own characters.
 - **Shared:** wishes and promises, as a player makes them on the Wishes tab for themselves, or for another of
   their own characters.
-- **Not shared:** professions, free times and dungeons you enter by hand for someone else. Only they know
-  for sure.
+- **Nobody enters data for someone else** (since 0.7). Only they know for sure.
 - **Not shared:** which items your professions can make, and how many of an item you have. Your game only uses
   them to tell you about wishes you could help with.
 
@@ -221,14 +225,14 @@ uses. On WoW Forever that is the full name with surname, like `"Halsin Pierog"`:
 IPforEVERDB.players["Halsin Pierog"] = {
     class = "DRUID", level = 16, inGuild = true,
     slots = { ["4:evening"] = true },          -- free on Thursdays 18-21 (day 1 = Monday, blocks: ns.BLOCKS)
-    slotsTime = 1796000000,                    -- when Halsin entered them himself (nil: entered by hand)
+    slotsTime = 1796000000,                    -- when Halsin entered them himself (nil: not shared)
     needs = { [799] = true },                  -- still needs Deadmines (Group Finder ID)
-    needsTime = 1796000000,                    -- when Halsin ticked them himself (nil: entered by hand)
+    needsTime = 1796000000,                    -- when Halsin ticked them himself (nil: not shared)
     professions = {                            -- by the profession's skill line ID
         [165] = { skill = 89, max = 150 },     -- Leatherworking 89/150
         [129] = { skill = 50, max = 75 },      -- First Aid 50/75
     },
-    professionsTime = 1796000000,              -- when Halsin's own game read them (nil: entered by hand)
+    professionsTime = 1796000000,              -- when Halsin's own game read them (nil: not shared)
     wishes = { [5631] = 5 },                   -- wishes for 5 Rage Potions (by item ID)
     wishesTime = 1796000000,                   -- when Halsin last changed his wishes
     promises = { ["Ben Jones"] = { [785] = true } },   -- will bring Ben the Mageroyal he wished for
@@ -277,21 +281,20 @@ The game calls you by your first name only (`UnitName("player")` gives `"Halsin"
 
 ### How free times and dungeons get their time
 
-Clicking a time or a dungeon on the Dungeons tab calls `ns.Entered` (`Comm.lua`), which calls
-`Sharing.Entered`:
+The Dungeons tab only lets you click the week and dungeons of your own characters (`ns.IsYours`). A click
+calls `ns.Entered` (`Comm.lua`), which calls `Sharing.Entered`: the record gets the realm's time (always later
+than its last one), and is shared 30 seconds later.
 
-- **For you, or another of your characters** (`ns.IsYours`): the record gets the realm's time (always later
-  than its last one), and is shared 30 seconds later.
-- **For anyone else:** its time is cleared. It counts as entered by hand: kept on your computer, not sent,
-  and replaced when their own arrives.
-
-Two more cases:
+Three more cases:
 
 - **Entered before version 0.5:** at login, your own free times and dungeons that have no time get one
   (`Sharing.ClaimOldEntries`), so they're shared. Empty ones don't: sharing "nothing" would wipe out what
   others entered for you.
 - **A new computer:** nothing of yours is saved there. When the guild's copy of your free times, dungeons,
   wishes or promises arrives, the addon takes it. Professions aren't taken this way: your game reads them.
+- **Entered by hand for others, before version 0.7:** those have no time. At login, right before the addon
+  asks the guild for everyone's data, they're removed (`Sharing.DropHandEntries`). What those players shared
+  themselves stays, and so does everything of your own characters.
 
 ### How wishes and promises work
 
@@ -352,7 +355,7 @@ time:
 1. **Dated more than 5 minutes ahead of the realm's clock:** turned away ("future"). Everyone's game uses
    the same clock (`GetServerTime`), so a real record is never that far ahead: it's made up or broken.
    It isn't stored or passed on. A saved record like that (from before this rule) loses to the next real one.
-2. **Newer than ours, or ours was entered by hand:** it replaces ours ("stored").
+2. **Newer than ours, or ours has no time (not shared):** it replaces ours ("stored").
 3. **Older than ours:** ignored. We send our newer copy back, so the sender catches up ("older").
 4. **Same time as ours:** nothing new ("same").
 5. **About you:** never stored: you know best. If it's older than yours, yours goes back ("older"). If
@@ -365,9 +368,8 @@ time:
    read yours ("ignored").
 6. **About someone who isn't in our player list** (someone the guild roster never showed us): ignored.
 
-If you change someone's professions by hand, their `professionsTime` is cleared. Their data then counts as
-entered by hand until their own data arrives again. The same goes for free times and dungeons you change
-for someone else (`slotsTime`, `needsTime`).
+A record without a time (not shared) loses to any record that arrives. Since 0.7 that's only your own
+characters' data from older versions, until it gets its time.
 
 ### When messages are sent
 
@@ -438,15 +440,15 @@ until then, for example while you're offline.
 
 | File | Its part in sharing |
 | --- | --- |
-| `Sharing.lua` | The rules, without game functions:<br>• the kinds of records: `KINDS`<br>• the messages: `Encode`, `EncodeRequest`, `Decode`<br>• which data wins: `Apply`, `AllShared`<br>• free times and dungeons entered in the window: `Entered`, `ClaimOldEntries`<br>• the outbox: `NewOutbox`, `Queue`, `Heard`, `Next`, `PutBack`<br>• `AgeText`<br>Tested in `Tests/SharingTests.lua`. |
+| `Sharing.lua` | The rules, without game functions:<br>• the kinds of records: `KINDS`<br>• the messages: `Encode`, `EncodeRequest`, `Decode`<br>• which data wins: `Apply`, `AllShared`<br>• free times and dungeons entered in the window: `Entered`, `ClaimOldEntries`, `DropHandEntries`<br>• the outbox: `NewOutbox`, `Queue`, `Heard`, `Next`, `PutBack`<br>• `AgeText`<br>Tested in `Tests/SharingTests.lua`. |
 | `Wishes.lua` | The wishlist's rules, without game functions: `Add`, `Remove`, `TogglePromise`, `PruneClosed`, `Open`, `SetCrafts`, `ForYou`. Tested in `Tests/WishesTests.lua`. |
-| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login) and `ShareYours`<br>• `Entered`, for the Dungeons and Wishes tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives |
+| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for the Dungeons and Wishes tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives |
 | `Data.lua` | `ReadOwnProfessions`, which shares your professions when they change, `OwnPlayerKey`, `IsYours` (your characters), and `ReadOwnRecipes` (what you can make, never shared) |
-| `DungeonsTab.lua` | Calls `ns.Entered` when you click a time or a dungeon, and shows whether a player's week was shared |
+| `DungeonsTab.lua` | Calls `ns.Entered` when you click a time or a dungeon of yours (others' can't be clicked), and shows when a player's week was shared |
 | `WishesTab.lua` | Calls `ns.Entered` for wishes and promises; `WishesChanged` drops promises to closed wishes and tells you in chat about wishes you can help with |
-| `Professions.lua` | `SetFromGame` sets `professionsTime`; hand changes (`CycleRank`, `Remove`) clear it |
+| `Professions.lua` | `SetFromGame` sets `professionsTime` |
 | `Main.lua` | Calls `StartSharing` once the guild roster has arrived, and `ReadOwnRecipes` when a profession window opens |
-| `ProfessionsTab.lua` | Shows whether a player's data was shared ("Shared by … own IPforEVER, 1 h ago") or entered by hand |
+| `ProfessionsTab.lua` | Shows when a player's professions were shared ("Shared by … own IPforEVER, 1 h ago"), or that they weren't yet |
 
 ### Changing the format
 

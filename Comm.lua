@@ -36,8 +36,8 @@ local function AnswerDelay()
 end
 
 -- Puts a player's record of one kind ("P", "T", "N", "W" or "B", see Sharing.lua) in
--- line, to be sent "delay" seconds from now. Nothing happens for data entered
--- by hand for someone else: that isn't shared.
+-- line, to be sent "delay" seconds from now. Nothing happens for data without
+-- a time: that isn't shared.
 local function QueueRecord(kind, name, delay)
     local player = ns.db.players[name]
     if not player then
@@ -57,9 +57,10 @@ function ns.ShareYours(kind, name, delay)
     end
 end
 
--- Call after a player's free times ("T"), dungeons ("N"), wishes ("W") or
--- promises ("B") were changed in the window. Yours are shared; what you enter
--- for someone else stays here.
+-- Call after your free times ("T"), dungeons ("N"), wishes ("W") or promises
+-- ("B") were changed in the window, or another of your characters'. They're
+-- shared. (The window changes nobody else's. If it did, Sharing.Entered would
+-- clear the time, so it would never be sent.)
 function ns.Entered(name, kind)
     local yours = ns.IsYours(name)
     Sharing.Entered(ns.db.players[name], kind, yours, GetServerTime())
@@ -78,6 +79,9 @@ function ns.StartSharing()
     started = true
     -- Free times and dungeons you entered for yourself before they were shared.
     Sharing.ClaimOldEntries(ns.db.players[me], GetServerTime())
+    -- What an older version let you enter by hand for others. Their own
+    -- records arrive in a moment, as answers to the request below.
+    Sharing.DropHandEntries(ns.db.players, ns.YourCharacters())
     -- Your promises to wishes that closed while you were away (WishesTab.lua).
     ns.WishesChanged()
     for _, kind in ipairs(Sharing.KIND_ORDER) do

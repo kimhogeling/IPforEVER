@@ -14,9 +14,9 @@
 --
 -- How it works:
 --   * Each player's own game reads their professions (Data.lua) and shares
---     them, with the time they were read. Free times and dungeons are shared
---     when you enter them for yourself (Sharing.Entered). What you enter by
---     hand for someone else is never shared: only they know for sure.
+--     them, with the time they were read. Free times, dungeons and wishes are
+--     shared when you enter them for yourself (Sharing.Entered). Nobody enters
+--     them for someone else: only they know for sure.
 --   * Every addon keeps the newest records it has seen of everyone, and
 --     passes them on. So you get Anna's even if you never play at the same
 --     time as her: anyone who was online with her can pass hers on to you.
@@ -446,6 +446,28 @@ function Sharing.ClaimOldEntries(player, now)
         end
     end
     return changed
+end
+
+-- Before version 0.7, anyone could enter anyone's free times, dungeons and
+-- professions in the window. Those entries were never shared, and only the
+-- players themselves know for sure. Now each player enters only their own, so
+-- this removes what was entered by hand (no time) for others. What they shared
+-- themselves stays, and so does everything of yours (yours: { [name] = true }).
+-- Returns how many records were removed.
+function Sharing.DropHandEntries(players, yours)
+    local dropped = 0
+    for name, player in pairs(players) do
+        if not yours[name] then
+            for _, kind in ipairs(KIND_ORDER) do
+                local info = KINDS[kind]
+                if not player[info.time] and next(player[info.data] or {}) ~= nil then
+                    player[info.data] = {}
+                    dropped = dropped + 1
+                end
+            end
+        end
+    end
+    return dropped
 end
 
 ---------------------------------------------------------------------------

@@ -1,9 +1,9 @@
 -- Tests/WindowTest.lua
 -- Opens the addon's window in a fake game (Tests/FakeGame.lua) and clicks
--- through it like a player: all three tabs, the Everyone view, entering times,
--- dungeons and professions by hand, making and promising wishes, chat
--- messages, tooltips, a player leaving the guild, the minimap button and the
--- /ip commands.
+-- through it like a player: all three tabs, the Everyone view, entering your
+-- own times and dungeons (others' can't be clicked), shared professions, making
+-- and promising wishes, chat messages, tooltips, a player leaving the guild,
+-- the minimap button and the /ip commands.
 --
 -- It does all of that twice: in an English game, then in a German one. In
 -- German, everything the window, its tooltips and its messages show must be
@@ -32,7 +32,7 @@ local FakeGame = dofile(folder .. "Tests/FakeGame.lua")
 local Check = FakeGame.Check
 local SHOW = arg and arg[1] == "show"
 
-local ALCHEMY, LEATHERWORKING, TAILORING, HERBALISM, MINING, SKINNING, FIRST_AID = 171, 165, 197, 182, 186, 393, 129
+local ALCHEMY, TAILORING, HERBALISM, MINING, FIRST_AID = 171, 197, 182, 186, 129
 local RAGE_POTION, MAGEROYAL, LINEN_BAG, NO_SUCH_ITEM = 5631, 785, 4238, 999999
 
 -- What the game calls things, in each language. The addon gets these from
@@ -164,8 +164,8 @@ local function RunWindowTest(locale)
 
     ns.ToggleWindow()
     Check("The window opens on the Dungeons tab", game.selectedTab, 1)
-    Check("It says nobody has entered times yet",
-        Shows(L["Nobody has times entered yet. Click a player on the left to fill in their week."]), true)
+    Check("It says nobody has shared times yet",
+        Shows(L["Nobody has shared times yet. Click your name on the left to enter yours."]), true)
     Look("Dungeons tab, Everyone")
     game.Hover(Cell(4, "evening"))
     Check("A time's tooltip says who is free", Has(game.tooltip, L["Nobody is free."]), true)
@@ -185,21 +185,21 @@ local function RunWindowTest(locale)
     Look("Professions tab, Everyone")
 
     game.Click(game.PlayerRow("Anna"))
-    game.Click(ProfessionRow(ALCHEMY)); game.Click(ProfessionRow(ALCHEMY))
-    game.Click(ProfessionRow(LEATHERWORKING))
-    game.Click(ProfessionRow(MINING)); game.Click(ProfessionRow(MINING))
-    game.Click(ProfessionRow(MINING), "RightButton")
-    Check("Anna: two clicks on Alchemy make Journeyman", game.Skill("Anna", ALCHEMY), "hand 150")
-    Check("Anna: right-click removed Mining again", game.Skill("Anna", MINING), "-")
-    Check("Her page shows the rank by its name", Shows(L["Journeyman"]), true)
+    Check("Anna hasn't shared hers: her page says they'd come by themselves",
+        Shows(string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], "Anna")), true)
+    Check("... and her professions can't be clicked", ProfessionRow(ALCHEMY):IsMouseEnabled(), false)
+    game.Click(ProfessionRow(ALCHEMY)); game.Click(ProfessionRow(MINING), "RightButton")
+    Check("... so they stay as they are: only her own game knows them", ns.db.players.Anna.professions, nil)
+    Check("... and no count of her main professions: nobody knows it",
+        Shows(string.format(L["Main professions (crafting and gathering): %d of 2."], 0)), false)
     Look("Professions tab, Anna")
-    game.Hover(ProfessionRow(ALCHEMY))
-    Check("A profession's tooltip says how clicking works", Has(game.tooltip, L["Right-click: remove"]), true)
-    Look("Tooltip of Alchemy", game.tooltip)
 
+    -- Ben's arrive from his own game: Alchemy, Mining and Tailoring, one main profession too many.
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "P\tBen\t1796000000\t171:100:150,186:80:150,197:60:75", "GUILD", "Ben")
     game.Click(game.PlayerRow("Ben"))
-    game.Click(ProfessionRow(SKINNING)); game.Click(ProfessionRow(HERBALISM)); game.Click(ProfessionRow(MINING))
-    Check("Ben: a warning for three main professions",
+    Check("Ben's page says he shared them",
+        Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Ben", L["just now"])), true)
+    Check("... and warns about three main professions",
         Shows(string.format(L["Main professions: %d, but a character can only learn 2."], 3)), true)
     Look("Professions tab, Ben")
 
@@ -209,25 +209,43 @@ local function RunWindowTest(locale)
     Look("Professions tab, you")
 
     game.Click(EveryoneRow())
+    Check("Everyone: a tip that nobody gathers for Ben's Alchemy",
+        Shows(string.format(L["%s (%s) needs %s, which nobody has yet."], ProfessionName(ALCHEMY), "Ben", ProfessionName(HERBALISM))), true)
     Look("Professions tab, Everyone, with tips")
 
     game.Click(game.Tab(1))
     game.Click(game.PlayerRow("Carl"))
+    Check("Carl hasn't shared: his page says each player enters their own",
+        Shows(string.format(L["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
+    local function DungeonRow(id) return game.Find(function(o) return rawget(o, "dungeonID") == id end) end
+    Check("... his week can't be clicked", Cell(1, "afternoon"):IsMouseEnabled(), false)
+    Check("... nor his dungeons", DungeonRow(799):IsMouseEnabled(), false)
     game.Click(Cell(1, "afternoon"))
-    local dungeonRow = game.Find(function(o) return rawget(o, "dungeonID") == 799 end)
-    game.Click(dungeonRow)
-    Check("Carl: a click marks Monday 14-18 free", Shows(L["free"]), true)
-    Check("Carl: a click ticks a dungeon", ns.db.players.Carl.needs[799], true)
-    Check("Carl's dungeon list has his name in its title",
-        Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Carl")), true)
-    Check("Carl: what you enter for him stays here (not shared)", ns.db.players.Carl.slotsTime, nil)
+    game.Click(DungeonRow(799))
+    Check("... so clicking them changes nothing",
+        next(ns.db.players.Carl.slots) == nil and next(ns.db.players.Carl.needs) == nil, true)
+    -- A click that gets through anyway (straight to the handler, past the mouse) does nothing either.
+    Cell(1, "afternoon")._scripts.OnClick(Cell(1, "afternoon"), "LeftButton")
+    DungeonRow(799)._scripts.OnClick(DungeonRow(799), "LeftButton")
+    Check("... not even a click that gets past the mouse",
+        next(ns.db.players.Carl.slots) == nil and next(ns.db.players.Carl.needs) == nil, true)
+    Check("Carl's dungeon list has his name in its title, and no \"click to tick\"",
+        Shows(string.format(L["Dungeons %s still needs"], "Carl"))
+        and not Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Carl")), true)
     Look("Dungeons tab, Carl")
 
     game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your own week can be clicked", Cell(4, "evening"):IsMouseEnabled(), true)
     game.Click(Cell(4, "evening"))
+    game.Click(DungeonRow(799))
     Check("Your own week says the guild sees it",
         Shows(L["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."]), true)
+    Check("A click marks your Thursday 18-21 free", Shows(L["free"]), true)
     Check("What you enter for yourself gets a time, to be shared", ns.db.players["Kim Surname"].slotsTime, 1796000000)
+    Check("A click ticks a dungeon you still need, shared too",
+        tostring(ns.db.players["Kim Surname"].needs[799]) .. " " .. tostring(ns.db.players["Kim Surname"].needsTime), "true 1796000000")
+    Check("Your dungeon list says you can click it",
+        Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Kim Surname")), true)
     Look("Dungeons tab, you")
 
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "T\tAnna\t1796000000\tevening=4", "GUILD", "Anna")
@@ -238,11 +256,14 @@ local function RunWindowTest(locale)
     Look("Dungeons tab, Anna (shared by her)")
 
     game.Click(EveryoneRow())
-    game.Click(Cell(1, "afternoon"))
-    local when = ns.DAYS[1] .. " " .. ns.BlockLabel("afternoon")
-    Check("Everyone: picking a time shows what those players need",
+    Check("Everyone's week can be clicked again", Cell(4, "evening"):IsMouseEnabled(), true)
+    game.Click(Cell(4, "evening"))
+    local when = ns.DAYS[4] .. " " .. ns.BlockLabel("evening")
+    Check("Everyone: picking a time says who is free then",
+        Shows(string.format(L["%s, %d free: %s"], when, 2, "Anna, Kim Surname")), true)
+    Check("... and what those players need",
         Shows(string.format(L["What the players free on %s still need"], when)), true)
-    Look("Dungeons tab, Everyone, Monday 14-18 picked")
+    Look("Dungeons tab, Everyone, Thursday 18-21 picked")
 
     game.Click(game.PlayerRow("Carl"))
     table.remove(roster, 5)          -- Carl leaves the guild while he's selected

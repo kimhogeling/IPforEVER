@@ -46,18 +46,19 @@ Locale.TRANSLATIONS.deDE = {
     ["%s, %d free: %s"] = "%s, %d frei: %s",
     ["Best time so far: %s, %d free. Click a time to plan it."] =
         "Beste Zeit bisher: %s, %d frei. Klicke auf eine Zeit, um sie zu planen.",
-    ["Nobody has times entered yet. Click a player on the left to fill in their week."] =
-        "Noch niemand hat Zeiten eingetragen. Klicke links auf einen Spieler, um die Woche auszufüllen.",
-    ["Click the times %s can usually play, and tick the dungeons they still need."] =
-        "Klicke die Zeiten an, zu denen %s meistens spielen kann, und hake die Dungeons ab, die noch fehlen.",
+    ["Nobody has shared times yet. Click your name on the left to enter yours."] =
+        "Noch niemand hat Zeiten geteilt. Klicke links auf deinen Namen, um deine einzutragen.",
+    ["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."] =
+        "%s hat noch keine Zeiten oder Dungeons geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
     ["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."] =
         "Klicke die Zeiten an, zu denen du meistens spielen kannst, und hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
     ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
+    ["Dungeons %s still needs"] = "Offene Dungeons von %s",
     ["What the players free on %s still need"] = "Was die am %s freien Spieler noch brauchen",
     ["What everyone still needs"] = "Was alle noch brauchen",
     ["The players free then have no dungeons ticked."] = "Die Spieler, die dann frei sind, haben keine Dungeons abgehakt.",
-    ["No dungeons ticked yet. Click a player on the left and tick the dungeons they still need."] =
-        "Noch keine Dungeons abgehakt. Klicke links auf einen Spieler und hake die Dungeons ab, die noch fehlen.",
+    ["No dungeons ticked yet. Click your name on the left and tick the ones you still need."] =
+        "Noch keine Dungeons abgehakt. Klicke links auf deinen Namen und hake die ab, die dir noch fehlen.",
     ["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."] =
         "Die Gruppensuche hat noch keine Dungeons geliefert. Schließe dieses Fenster und öffne es gleich noch einmal.",
 
@@ -74,30 +75,23 @@ Locale.TRANSLATIONS.deDE = {
     ["%s and %s"] = "%s und %s",
     ["gathers for %s"] = "sammelt für %s",
     ["materials from %s"] = "braucht %s",   -- like the tip "Alchimie (...) braucht Kräuterkunde"
-    ["Click: next rank (Apprentice, Journeyman, Expert, Artisan)"] =
-        "Klick: nächster Rang (Lehrling, Geselle, Experte, Fachmann)",
-    ["Right-click: remove"] = "Rechtsklick: entfernen",
     ["%s's professions"] = "Berufe von %s",
     ["Who has which profession"] = "Wer welchen Beruf hat",
     ["Nobody yet"] = "Noch niemand",
     ["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."] =
         "Das bist du: aus dem Spiel gelesen, sobald sich deine Fertigkeiten ändern, und mit Gildenmitgliedern geteilt, die IPforEVER nutzen.",
     ["Shared by %s's own IPforEVER, %s."] = "Von %s selbst geteilt (über IPforEVER), %s.",
-    ["Changes you make here only last until they share again."] =
-        "Deine Änderungen hier gelten nur bis zum nächsten Teilen.",
-    ["Click a profession for the next rank, right-click to remove it."] =
-        "Klicke auf einen Beruf für den nächsten Rang, Rechtsklick entfernt ihn.",
+    ["One of your characters: read from the game when you play %s."] =
+        "Einer deiner Charaktere: Die Berufe kommen aus dem Spiel, sobald du mit %s spielst.",
     ["If %s installs IPforEVER, their own professions arrive by themselves."] =
         "Wenn %s IPforEVER installiert, kommen die Berufe von selbst.",
     ["Main professions: %d, but a character can only learn 2."] =
         "Hauptberufe: %d, aber ein Charakter kann nur 2 lernen.",
     ["Main professions (crafting and gathering): %d of 2."] = "Hauptberufe (Herstellung und Sammeln): %d von 2.",
-    ["No professions entered yet. Click a player on the left, then click their professions."] =
-        "Noch keine Berufe eingetragen. Klicke links auf einen Spieler und dann auf die Berufe.",
+    ["Nobody has shared professions yet. They arrive from each player's own IPforEVER."] =
+        "Noch hat niemand Berufe geteilt. Sie kommen vom IPforEVER der Spieler selbst.",
     ["%s (%s) needs %s, which nobody has yet."] = "%s (%s) braucht %s, das hat aber noch niemand.",
     ["Nobody has %s yet."] = "Noch niemand hat %s.",
-    ["Skills like 89/150 come from the players' own IPforEVER; a rank name means you entered it by hand."] =
-        "Werte wie 89/150 kommen vom IPforEVER der Spieler selbst; ein Rangname heißt, dass du ihn von Hand eingetragen hast.",
 
     -- Wishes tab (WishesTab.lua, and Data.lua for items)
     ["Wishes"] = "Wünsche",

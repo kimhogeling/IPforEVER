@@ -114,42 +114,6 @@ local function DefineTests(Professions, test, expect)
         expect(Professions.RankName(0), nil)
     end)
 
-    test("CycleRank goes Apprentice, Journeyman, Expert, Artisan, then none", function()
-        local player = NewPlayer(nil)   -- saved before professions existed
-        expect(Professions.CycleRank(player, MINING), 75)
-        expect(Professions.CycleRank(player, MINING), 150)
-        expect(Professions.CycleRank(player, MINING), 225)
-        expect(Professions.CycleRank(player, MINING), 300)
-        expect(Professions.CycleRank(player, MINING), nil)
-        expect(player.professions, {})   -- removed, so the saved file stays small
-    end)
-
-    test("CycleRank on a profession read from the game drops its skill", function()
-        local player = NewPlayer({ [MINING] = { max = 150, skill = 142 } })
-        expect(Professions.CycleRank(player, MINING), 225)
-        expect(player.professions[MINING], { max = 225 })
-    end)
-
-    test("Remove takes a profession away", function()
-        local player = NewPlayer({ [MINING] = { max = 150 }, [HERBALISM] = { max = 75 } })
-        Professions.Remove(player, MINING)
-        expect(player.professions, { [HERBALISM] = { max = 75 } })
-        Professions.Remove(NewPlayer(nil), MINING)   -- nothing to remove: no error
-    end)
-
-    test("Changing professions by hand marks them as entered by hand (no time)", function()
-        local player = NewPlayer({ [MINING] = { max = 150, skill = 142 } })
-        player.professionsTime = 1000   -- read by the player's own game, at that time
-        Professions.CycleRank(player, MINING)
-        expect(player.professionsTime, nil)
-
-        player.professionsTime = 1000
-        Professions.Remove(player, HERBALISM)   -- they don't have it: nothing changes
-        expect(player.professionsTime, 1000)
-        Professions.Remove(player, MINING)
-        expect(player.professionsTime, nil)
-    end)
-
     test("LevelText shows the skill read from the game, or the rank entered by hand", function()
         expect(Professions.LevelText({ max = 150, skill = 142 }), "142/150")
         expect(Professions.LevelText({ max = 225 }), "Expert")

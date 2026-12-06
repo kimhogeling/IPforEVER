@@ -1,9 +1,8 @@
 -- ProfessionsTab.lua
 -- The Professions tab: who has which profession, and who gathers for whom.
 --
--- For one player: click a profession to raise its rank (Apprentice,
--- Journeyman, Expert, Artisan, then none again), right-click to remove it.
--- Your own characters are filled in from the game.
+-- For one player: their professions and skills. Nothing here can be clicked:
+-- each player's own game reads them, and their IPforEVER shares them.
 -- For Everyone: every profession with who has it, and tips about what the
 -- guild is missing.
 
@@ -79,7 +78,8 @@ local function JoinAnd(words)
     return Join(words, L["%s and %s"])
 end
 
--- "89/150" when the skill came from the game, or else the rank's name, e.g. "Journeyman".
+-- "89/150" when the skill came from the game, or else the rank's name, e.g.
+-- "Journeyman": entered by hand for one of your characters, before 0.7.
 local function LevelText(entry)
     if entry and not entry.skill and RANK_TEXT[entry.max] then
         return RANK_TEXT[entry.max]
@@ -119,41 +119,11 @@ end
 -- The rows: one per profession, always in the same order
 ---------------------------------------------------------------------------
 
--- Hovering a profession in the player view says what clicking does.
-local function ShowRowTooltip(row)
-    if not UI.selectedName then
-        return
-    end
-    local entry = Professions.Of(ns.db.players[UI.selectedName], row.profession.id)
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:SetText(ns.ProfessionName(row.profession))
-    if entry then
-        GameTooltip:AddLine(LevelText(entry), 1, 1, 1)
-    end
-    GameTooltip:AddLine(L["Click: next rank (Apprentice, Journeyman, Expert, Artisan)"], 0.7, 0.7, 0.7)
-    GameTooltip:AddLine(L["Right-click: remove"], 0.7, 0.7, 0.7)
-    GameTooltip:Show()
-end
-
-local function OnRowClick(row, button)
-    if not UI.selectedName then
-        return
-    end
-    local player = ns.db.players[UI.selectedName]
-    if button == "RightButton" then
-        Professions.Remove(player, row.profession.id)
-    else
-        Professions.CycleRank(player, row.profession.id)
-    end
-    ns.RefreshWindow()
-    ShowRowTooltip(row)   -- the tooltip shows the new rank
-end
-
 local rows = {}
 for i, profession in ipairs(Professions.LIST) do
     local row = UI.CreateRow(content, LIST_W, i)
     row.profession = profession
-    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:EnableMouse(false)   -- nothing to click, so no highlight either
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -184,9 +154,6 @@ for i, profession in ipairs(Professions.LIST) do
     row.names:SetJustifyH("LEFT")
     row.names:SetWordWrap(true)
 
-    row:SetScript("OnClick", OnRowClick)
-    row:SetScript("OnEnter", ShowRowTooltip)
-    row:SetScript("OnLeave", UI.HideTooltip)
     rows[i] = row
 end
 
@@ -210,14 +177,18 @@ local function PlayerNoteText(name)
     local lines = {}
     if name == ns.OwnPlayerKey() then
         table.insert(lines, L["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."])
+    elseif ns.IsYours(name) then
+        table.insert(lines, string.format(L["One of your characters: read from the game when you play %s."], UI.ShortName(name)))
     elseif player.professionsTime then
         -- Shared by their own addon: how long ago their game read them.
         local age = Sharing.AgeText(GetServerTime() - player.professionsTime, L)
-        table.insert(lines, "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age)
-            .. "|r " .. L["Changes you make here only last until they share again."])
+        table.insert(lines, "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age) .. "|r")
     else
-        table.insert(lines, L["Click a profession for the next rank, right-click to remove it."] .. " "
-            .. string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], UI.ShortName(name)))
+        table.insert(lines, string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], UI.ShortName(name)))
+    end
+    -- The count only means something when we know their professions.
+    if not player.professionsTime and next(player.professions or {}) == nil then
+        return table.concat(lines, "\n")
     end
     local count = Professions.MainCount(player)
     if count > 2 then
@@ -240,7 +211,7 @@ local function EveryoneNoteText(names, overview)
         end
     end
     if not anyone then
-        return L["No professions entered yet. Click a player on the left, then click their professions."]
+        return L["Nobody has shared professions yet. They arrive from each player's own IPforEVER."]
     end
 
     local lines = {}
@@ -255,8 +226,6 @@ local function EveryoneNoteText(names, overview)
     if #missing > 0 then
         table.insert(lines, string.format(L["Nobody has %s yet."], JoinOr(missing)))
     end
-    table.insert(lines, "|cff999999"
-        .. L["Skills like 89/150 come from the players' own IPforEVER; a rank name means you entered it by hand."] .. "|r")
     return table.concat(lines, "\n")
 end
 
@@ -309,9 +278,8 @@ function page:Refresh()
 
         local height
         if player then
-            -- One player: their rank or skill in each profession; click to change it.
+            -- One player: their skill (or rank) in each profession.
             local mine = Professions.Of(player, profession.id)
-            row:EnableMouse(true)
             ShowAsHeld(row, mine ~= nil)
             row.level:SetText(mine and LevelText(mine) or "")
             row.level:Show()
@@ -319,7 +287,6 @@ function page:Refresh()
             height = ROW_H
         else
             -- Everyone: who has it, the highest skill first.
-            row:EnableMouse(false)   -- nothing to click here, so no highlight either
             ShowAsHeld(row, #entry.names > 0)
             row.level:Hide()
             if #entry.names > 0 then

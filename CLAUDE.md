@@ -96,8 +96,10 @@ docs don't always apply.
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
 - `professionsTime`, `slotsTime`, `needsTime`, `wishesTime` and `promisesTime` set means "from the player
-  themselves, shareable"; nil means entered by hand for someone else. Hand changes for others must clear
-  them (`Sharing.Entered`). Wishes and promises can only be made for your own characters.
+  themselves, shareable"; nil means not shared.
+- **Each player enters only their own data** (since 0.7): the window changes nothing of anyone but your own
+  characters (`ns.IsYours`). Everyone else's comes from their own IPforEVER. Keep it that way. Hand entries
+  for others from older versions are removed at login (`Sharing.DropHandEntries`).
 - `crafts` (your characters only): what each profession can make, read from its window. Never shared.
 - `yourCharacters`: your account's characters, played since 0.5 (`ns.IsYours`). What you enter for them
   is yours to share.
@@ -112,8 +114,8 @@ See "How data sharing works" in the README, and keep it up to date when you chan
   in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
 - Every message is 255 characters or less.
 - Newest wins (by `GetServerTime`), each kind by its own time; your own record is never overwritten by a
-  message (except free times and dungeons on a computer that has none of yours yet); hand-entered data
-  for others is never sent.
+  message (except free times and dungeons on a computer that has none of yours yet); data without a time
+  is never sent.
 - Records more than `Sharing.MAX_AHEAD` (5 min) ahead of the realm clock are turned away, never stored or
   passed on. Wrong data about you is answered with your own record, re-timed to win ("corrected").
 

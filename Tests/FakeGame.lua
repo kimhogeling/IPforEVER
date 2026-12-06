@@ -102,6 +102,9 @@ function FakeGame.New(options)
         return self._shown and (not parent or parent:IsVisible())
     end
     function Methods:SetScript(name, fn) self._scripts[name] = fn end
+    -- A frame that doesn't take the mouse gets no clicks and no hover (see game.Click).
+    function Methods:EnableMouse(on) self._mouse = on and true or false end
+    function Methods:IsMouseEnabled() return self._mouse ~= false end
     function Methods:HookScript(name, fn)   -- runs fn after the script that's there
         local before = self._scripts[name]
         self._scripts[name] = before and function(...) before(...); fn(...) end or fn
@@ -360,15 +363,19 @@ function FakeGame.New(options)
         end
     end
     -- Clicks something: a tab, a row, a grid cell. button: "LeftButton" (default) or "RightButton".
+    -- Like in the game, nothing happens if it doesn't take the mouse (EnableMouse(false))
+    -- or has nothing to do on a click.
     function game.Click(frame, button)
         assert(frame, "nothing to click")
-        frame._scripts.OnClick(frame, button or "LeftButton")
+        if frame:IsMouseEnabled() and frame._scripts.OnClick then
+            frame._scripts.OnClick(frame, button or "LeftButton")
+        end
     end
     -- Moves the mouse over something, so its tooltip shows (see game.tooltip).
     function game.Hover(frame)
         assert(frame, "nothing to hover")
         game.tooltip = {}
-        if frame._scripts.OnEnter then frame._scripts.OnEnter(frame) end
+        if frame:IsMouseEnabled() and frame._scripts.OnEnter then frame._scripts.OnEnter(frame) end
     end
     -- The window's tabs: 1 Dungeons, 2 Professions, 3 Wishes.
     function game.Tab(index)
