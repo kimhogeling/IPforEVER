@@ -71,8 +71,9 @@ Locale.TRANSLATIONS.deDE = {
     ["Expert"] = "Experte",
     ["Artisan"] = "Fachmann",
     ["%s or %s"] = "%s oder %s",
+    ["%s and %s"] = "%s und %s",
     ["gathers for %s"] = "sammelt für %s",
-    ["materials from %s"] = "Material aus %s",
+    ["materials from %s"] = "braucht %s",   -- like the tip "Alchimie (...) braucht Kräuterkunde"
     ["Click: next rank (Apprentice, Journeyman, Expert, Artisan)"] =
         "Klick: nächster Rang (Lehrling, Geselle, Experte, Fachmann)",
     ["Right-click: remove"] = "Rechtsklick: entfernen",
@@ -107,21 +108,21 @@ Locale.TRANSLATIONS.deDE = {
     ["Add wish"] = "Wünschen",
     ["Item %d"] = "Gegenstand %d",
     ["for %s"] = "für %s",
-    ["Bringing it: %s"] = "Bringt es: %s",
+    ["Bringing it: %s"] = "Bringt es mit: %s",
     ["Nobody has promised it yet."] = "Noch hat es niemand zugesagt.",
     ["You can make it."] = "Du kannst es herstellen.",
     ["You have %d."] = "Du hast %d.",
     ["Shift-click an item (bags, chat, profession window) to put it in the box, or type its item ID. Right-click a wish to take it off the list."] =
-        "Umschalt-Klick auf einen Gegenstand (Taschen, Chat, Berufsfenster) setzt ihn ins Feld; oder gib seine Gegenstands-ID ein. Rechtsklick nimmt einen Wunsch wieder heraus.",
+        "Umschalt-Klick auf einen Gegenstand (Taschen, Chat, Berufsfenster) setzt ihn ins Feld, oder gib seine Gegenstands-ID ein. Rechtsklick nimmt einen Wunsch wieder heraus.",
     ["Click a wish to promise you'll bring it; click again to take the promise back."] =
-        "Klicke auf einen Wunsch, um zuzusagen, dass du ihn bringst; nochmal klicken nimmt die Zusage zurück.",
+        "Klicke auf einen Wunsch, um zuzusagen, dass du ihn bringst; noch einmal klicken nimmt die Zusage zurück.",
     ["To make a wish, click your name on the left."] = "Um dir etwas zu wünschen, klicke links auf deinen Namen.",
     ["Nobody wishes for anything yet."] = "Noch wünscht sich niemand etwas.",
     ["No wishes yet."] = "Noch keine Wünsche.",
     ["%s has no wishes."] = "%s hat keine Wünsche.",
     ["Each player makes their own wishes, in their own IPforEVER."] =
         "Wünsche macht jeder selbst, in seinem eigenen IPforEVER.",
-    ["Click: I'll bring it"] = "Klick: Ich bringe es",
+    ["Click: I'll bring it"] = "Klick: Ich bringe es mit",
     ["Click: take back your promise"] = "Klick: Zusage zurücknehmen",
     ["Right-click: take it off your list"] = "Rechtsklick: von der Liste nehmen",
     ["That's not an item. Shift-click one into the box, or type its item ID."] =

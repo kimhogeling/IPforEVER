@@ -179,6 +179,9 @@ local function RunWindowTest(locale)
     Check("Your First Aid too, from the skill list", game.Skill("Kim Surname", FIRST_AID), "30/75")
     Check("The other Kim got nothing", ns.db.players["Kim Other"].professions, nil)
     Check("Everyone's view: who has which profession", Shows(L["Who has which profession"]), true)
+    local function ProfessionName(id) return ns.ProfessionName(ns.Professions.Get(id)) end
+    Check("Mining gathers for two professions, joined with \"and\"", Shows(string.format(L["gathers for %s"],
+        string.format(L["%s and %s"], ProfessionName(164), ProfessionName(202)))), true)
     Look("Professions tab, Everyone")
 
     game.Click(game.PlayerRow("Anna"))

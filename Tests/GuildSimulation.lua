@@ -456,7 +456,7 @@ Run(60)
 Check("Ben knows Anna brings it", Promised(ben, "Anna Smith", "Jörg Weber", RAGE_POTION), true)
 ShowWishes(joerg, "Jörg Weber")
 for _, text in ipairs(joerg.Visible("Bringt es")) do print("   " .. text) end
-Check("Jörg's window (German) says Anna brings it", #joerg.Visible("Bringt es: Anna Smith"), 1)
+Check("Jörg's window (German) says Anna brings it", #joerg.Visible("Bringt es mit: Anna Smith"), 1)
 
 print("Anna brings the potions; Jörg takes the wish off his list")
 joerg.Click(WishRow(joerg, "Jörg Weber", RAGE_POTION), "RightButton")

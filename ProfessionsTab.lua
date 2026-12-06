@@ -60,12 +60,23 @@ end
 -- Small helpers
 ---------------------------------------------------------------------------
 
--- "Anna, Ben or Carl".
-local function JoinOr(words)
+-- Joins words into a list: all but the last with commas, then "last" (a
+-- text like "%s or %s") puts the last one on.
+local function Join(words, last)
     if #words <= 1 then
         return words[1] or ""
     end
-    return string.format(L["%s or %s"], table.concat(words, ", ", 1, #words - 1), words[#words])
+    return string.format(last, table.concat(words, ", ", 1, #words - 1), words[#words])
+end
+
+-- "Anna, Ben or Carl".
+local function JoinOr(words)
+    return Join(words, L["%s or %s"])
+end
+
+-- "Anna, Ben and Carl".
+local function JoinAnd(words)
+    return Join(words, L["%s and %s"])
 end
 
 -- "89/150" when the skill came from the game, or else the rank's name, e.g. "Journeyman".
@@ -83,7 +94,7 @@ local function LinkText(profession)
         for _, id in ipairs(profession.supplies) do
             table.insert(names, ns.ProfessionName(Professions.Get(id)))
         end
-        return string.format(L["gathers for %s"], table.concat(names, ", "))
+        return string.format(L["gathers for %s"], JoinAnd(names))
     end
     for _, gatherer in ipairs(Professions.SuppliersOf(profession.id)) do
         table.insert(names, ns.ProfessionName(gatherer))
