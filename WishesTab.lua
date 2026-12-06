@@ -21,7 +21,7 @@ local L = ns.L   -- texts in your game's language (Locale.lua)
 -- Sizes and positions, in pixels.
 local RIGHT_X, RIGHT_W, WINDOW_H = UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
 local TITLE_Y = UI.PAGE_TOP
-local LIST_Y = TITLE_Y - 20
+local NOTE_Y = TITLE_Y - 20               -- what to do here, under the title
 local LIST_W = RIGHT_W - 26               -- leaves room for the scroll bar
 local ROW_H = 38                          -- a wish: two lines next to the item's icon
 local ICON_SIZE = 32
@@ -42,21 +42,27 @@ title:SetWidth(RIGHT_W)
 title:SetJustifyH("LEFT")
 title:SetWordWrap(false)
 
-local scroll, content = UI.CreateScrollArea(page, RIGHT_X, LIST_Y, LIST_W, WINDOW_H + LIST_Y - 16)
-
--- A few lines above the list: what to do here.
-local note = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+-- A few lines under the title: what to do here.
+local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+note:SetPoint("TOPLEFT", RIGHT_X + 4, NOTE_Y)
 note:SetWidth(LIST_W - 8)
 note:SetJustifyH("LEFT")
 note:SetWordWrap(true)
+
+-- The wishes. page:Refresh moves the list down when the line to make a wish shows.
+local scroll, content = UI.CreateScrollArea(page, RIGHT_X, NOTE_Y, LIST_W, WINDOW_H + NOTE_Y - 16)
 
 ---------------------------------------------------------------------------
 -- Making a wish: [item box]  How many: [5]  [Add wish]
 -- Only on your own characters' pages: each player makes their own wishes.
 ---------------------------------------------------------------------------
 
-local adder = CreateFrame("Frame", nil, content)
+-- On the page, not in the scrolling list: it stays in view when the list is
+-- long, and nothing in the list can lie on top of the boxes and catch your
+-- clicks. Raised above the list for the same reason.
+local adder = CreateFrame("Frame", nil, page)
 adder:SetSize(LIST_W, ADDER_H)
+adder:SetFrameLevel(scroll:GetFrameLevel() + 10)
 
 -- Named, because InputBoxTemplate's border pieces are named after their box in
 -- some game versions; the tests find the boxes by these names too.
@@ -70,12 +76,26 @@ countLabel:SetPoint("LEFT", itemBox, "RIGHT", 10, 0)
 countLabel:SetText(L["How many:"])
 
 local countBox = CreateFrame("EditBox", "IPforEVERWishCount", adder, "InputBoxTemplate")
-countBox:SetSize(34, 20)
+countBox:SetSize(40, 20)
 countBox:SetPoint("LEFT", countLabel, "RIGHT", 10, 0)
 countBox:SetAutoFocus(false)
-countBox:SetNumeric(true)   -- digits only
-countBox:SetMaxLetters(3)
+countBox:SetJustifyH("CENTER")
 countBox:SetText("1")
+
+-- Digits only, at most 3. We check that ourselves instead of using the game's
+-- SetNumeric and SetMaxLetters: in version 0.6, with those, the box took no
+-- typing in the game. They're one suspect; the boxes also sat in the
+-- scrolling list then (see above).
+countBox:SetScript("OnTextChanged", function(self)
+    local text = self:GetText()
+    local digits = text:gsub("%D", ""):sub(1, 3)
+    if digits ~= text then
+        self:SetText(digits)   -- this calls OnTextChanged again, with only digits: nothing more to do then
+    end
+end)
+
+-- Clicking into the box selects the number, so what you type replaces it.
+countBox:HookScript("OnEditFocusGained", countBox.HighlightText)
 
 local addButton = CreateFrame("Button", nil, adder, "UIPanelButtonTemplate")
 addButton:SetSize(110, 22)
@@ -365,19 +385,23 @@ function page:Refresh()
     local titleText, noteText = Texts(name, #open)
     title:SetText(titleText)
     note:SetText(noteText)
-    note:ClearAllPoints()
-    note:SetPoint("TOPLEFT", 4, 0)
-    local y = note:GetStringHeight() + 8
 
+    -- Under the note: the line to make a wish (your own pages), then the list.
+    local top = NOTE_Y - note:GetStringHeight() - 8
     adder:SetShown(yours)
     if yours then
         adder:ClearAllPoints()
-        adder:SetPoint("TOPLEFT", 0, -y)
-        y = y + ADDER_H + 4
+        adder:SetPoint("TOPLEFT", RIGHT_X, top)
+        top = top - ADDER_H - 4
     else
         itemBox:ClearFocus()
         countBox:ClearFocus()
     end
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", RIGHT_X, top)
+    scroll:SetSize(LIST_W, WINDOW_H + top - 16)
+
+    local y = 0
 
     for i, wish in ipairs(open) do
         local row = GetRow(i)

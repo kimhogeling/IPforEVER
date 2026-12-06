@@ -83,7 +83,7 @@ function FakeGame.New(options)
     local MT = { __index = function(_, key) return Methods[key] or function() end end }
     local function New(kind, parent)
         local o = setmetatable({ _kind = kind, _shown = true, _scripts = {}, _text = "", _h = 1,
-                                 _events = {}, _parent = parent }, MT)
+                                 _events = {}, _parent = parent, _selected = false }, MT)
         table.insert(game.frames, o)
         return o
     end
@@ -101,9 +101,19 @@ function FakeGame.New(options)
         return self._shown and (not parent or parent:IsVisible())
     end
     function Methods:SetScript(name, fn) self._scripts[name] = fn end
+    function Methods:HookScript(name, fn)   -- runs fn after the script that's there
+        local before = self._scripts[name]
+        self._scripts[name] = before and function(...) before(...); fn(...) end or fn
+    end
+    local function Run(o, script, ...)
+        if o._scripts[script] then o._scripts[script](o, ...) end
+    end
     function Methods:CreateFontString() return New("FontString", self) end
     function Methods:CreateTexture() return New("Texture", self) end
-    function Methods:SetText(text) self._text = text or "" end
+    function Methods:SetText(text)
+        self._text = text or ""
+        if self._kind == "EditBox" then Run(self, "OnTextChanged", false) end   -- false: not typed by you
+    end
     function Methods:GetText() return self._text end
     function Methods:GetStringHeight() return 12 end
     function Methods:SetHeight(h) self._h = h end
@@ -114,8 +124,25 @@ function FakeGame.New(options)
     function Methods:RegisterEvent(event) self._events[event] = true end
     function Methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
     -- Edit boxes: only one has the focus (the blinking cursor) at a time.
-    function Methods:SetFocus() game.focus = self end
-    function Methods:ClearFocus() if game.focus == self then game.focus = nil end end
+    function Methods:SetFocus()
+        if game.focus == self then return end
+        local before = game.focus
+        game.focus = self
+        if before then before._selected = false; Run(before, "OnEditFocusLost") end
+        Run(self, "OnEditFocusGained")
+    end
+    function Methods:ClearFocus()
+        if game.focus ~= self then return end
+        game.focus, self._selected = nil, false
+        Run(self, "OnEditFocusLost")
+    end
+    function Methods:HighlightText() self._selected = true end
+    -- Frame levels: a frame is drawn (and clicked) above its parent, and above lower levels.
+    function Methods:GetFrameLevel()
+        local level, parent = rawget(self, "_level"), rawget(self, "_parent")
+        return level or (parent and parent:GetFrameLevel() + 1) or 1
+    end
+    function Methods:SetFrameLevel(level) self._level = level end   -- selects all the text in an edit box
     function Methods:HasFocus() return game.focus == self end
 
     env.CreateFrame = function(kind, name, parent, template)
@@ -336,6 +363,13 @@ function FakeGame.New(options)
     -- takes links (the chat box, or an addon's box that has the focus).
     function game.ShiftClickItem(id)
         env.ChatFrameUtil.InsertLink(game.ItemLink(id))
+    end
+    -- Clicks into an edit box and types: replaces the text if it's selected, adds to it if not.
+    function game.Type(box, keys)
+        box:SetFocus()
+        box._text = box._selected and keys or (box._text .. keys)
+        box._selected = false
+        Run(box, "OnTextChanged", true)   -- true: you typed it
     end
     -- Presses Enter in an edit box.
     function game.PressEnter(box)
