@@ -4,7 +4,7 @@
 -- For you (and your other characters): click the times you can usually play,
 -- and tick the dungeons you still need. They're shared with the guild
 -- (Comm.lua). Everyone else's come from their own IPforEVER: you can look at
--- them, not change them.
+-- them (their week, and only the dungeons they still need), not change them.
 -- For Everyone: the week counts who is free when; click a time to see who is
 -- free then and what they still need.
 
@@ -310,21 +310,32 @@ local function RefreshDungeons()
     end
 
     if UI.selectedName then
-        -- One player: every dungeon, with a tick where they still need it.
-        -- Only yours can be ticked and unticked.
         local player = ns.db.players[UI.selectedName]
+        local name = UI.ShortName(UI.selectedName)
         local yours = ShowsYours()
+        local shared = player.slotsTime or player.needsTime
+        local list = {}
         if yours then
-            dungeonTitle:SetText(string.format(L["Dungeons %s still needs (click to tick)"], UI.ShortName(UI.selectedName)))
+            -- Yours: every dungeon, with a box to tick the ones you still need.
+            dungeonTitle:SetText(string.format(L["Dungeons %s still needs (click to tick)"], name))
+            list = dungeons
+        elseif shared then
+            -- Someone else's, as they shared it: only the dungeons they still need.
+            dungeonTitle:SetText(string.format(L["Dungeons %s still needs"], name))
+            for _, dungeon in ipairs(dungeons) do
+                if Planner.Needs(player, dungeon.id) then
+                    table.insert(list, dungeon)
+                end
+            end
         else
-            dungeonTitle:SetText(string.format(L["Dungeons %s still needs"], UI.ShortName(UI.selectedName)))
+            dungeonTitle:SetText("")   -- nothing shared yet: the line above the list says so
         end
-        for i, dungeon in ipairs(dungeons) do
+        for i, dungeon in ipairs(list) do
             local row = GetDungeonRow(i)
             row:Show()
             row:EnableMouse(yours)   -- yours are clickable: ticks and unticks
             row.dungeonID = dungeon.id
-            row.box:Show()
+            row.box:SetShown(yours)  -- no empty boxes on someone else's list: it can't be clicked
             row.check:SetShown(Planner.Needs(player, dungeon.id))
             row.count:Hide()
             row.names:Hide()
@@ -339,9 +350,11 @@ local function RefreshDungeons()
             row.range:Show()
             Place(row, ROW_H)
         end
-        shown = #dungeons
-        if shown == 0 then
+        shown = #list
+        if #dungeons == 0 and (yours or shared) then
             emptyText = NO_DUNGEONS_TEXT
+        elseif shown == 0 and shared then
+            emptyText = string.format(L["%s has no dungeons ticked."], name)
         end
     else
         -- Everyone: the dungeons people still need, the most-needed first.

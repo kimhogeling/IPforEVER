@@ -217,21 +217,18 @@ local function RunWindowTest(locale)
     game.Click(game.PlayerRow("Carl"))
     Check("Carl hasn't shared: his page says each player enters their own",
         Shows(string.format(L["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
-    local function DungeonRow(id) return game.Find(function(o) return rawget(o, "dungeonID") == id end) end
+    local function DungeonRow(id)
+        return game.Find(function(o) return rawget(o, "dungeonID") == id and o:IsVisible() end)
+    end
     Check("... his week can't be clicked", Cell(1, "afternoon"):IsMouseEnabled(), false)
-    Check("... nor his dungeons", DungeonRow(799):IsMouseEnabled(), false)
     game.Click(Cell(1, "afternoon"))
-    game.Click(DungeonRow(799))
-    Check("... so clicking them changes nothing",
-        next(ns.db.players.Carl.slots) == nil and next(ns.db.players.Carl.needs) == nil, true)
+    Check("... so clicking it changes nothing", next(ns.db.players.Carl.slots), nil)
     -- A click that gets through anyway (straight to the handler, past the mouse) does nothing either.
     Cell(1, "afternoon")._scripts.OnClick(Cell(1, "afternoon"), "LeftButton")
-    DungeonRow(799)._scripts.OnClick(DungeonRow(799), "LeftButton")
-    Check("... not even a click that gets past the mouse",
-        next(ns.db.players.Carl.slots) == nil and next(ns.db.players.Carl.needs) == nil, true)
-    Check("Carl's dungeon list has his name in its title, and no \"click to tick\"",
-        Shows(string.format(L["Dungeons %s still needs"], "Carl"))
-        and not Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Carl")), true)
+    Check("... not even a click that gets past the mouse", next(ns.db.players.Carl.slots), nil)
+    Check("No dungeon list at all: he shared none",
+        tostring(Shows(string.format(L["Dungeons %s still needs"], "Carl"))) .. " " .. tostring(DungeonRow(799) ~= nil),
+        "false false")
     Look("Dungeons tab, Carl")
 
     game.Click(game.PlayerRow("Kim Surname"))
@@ -253,6 +250,20 @@ local function RunWindowTest(locale)
     Check("Anna's shared week says where it came from",
         Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Anna", L["just now"])), true)
     Check("... and her Thursday evening is free", ns.db.players.Anna.slots["4:evening"], true)
+    Check("She shared no dungeons: her page says so", Shows(string.format(L["%s has no dungeons ticked."], "Anna")), true)
+    Look("Dungeons tab, Anna (shared her week)")
+
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "N\tAnna\t1796000000\t799", "GUILD", "Anna")
+    Check("Then her dungeons arrive: the list has her name in its title, and no \"click to tick\"",
+        tostring(Shows(string.format(L["Dungeons %s still needs"], "Anna")))
+        .. " " .. tostring(Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Anna"))), "true false")
+    Check("... and only the dungeons she still needs",
+        tostring(Shows(T.Deadmines)) .. " " .. tostring(Shows("Stratholme")), "true false")
+    Check("... ticked, without a box", tostring(DungeonRow(799).check:IsShown()) .. " " .. tostring(DungeonRow(799).box:IsShown()),
+        "true false")
+    Check("... and they can't be clicked", DungeonRow(799):IsMouseEnabled(), false)
+    DungeonRow(799)._scripts.OnClick(DungeonRow(799), "LeftButton")
+    Check("... not even past the mouse", ns.db.players.Anna.needs[799], true)
     Look("Dungeons tab, Anna (shared by her)")
 
     game.Click(EveryoneRow())

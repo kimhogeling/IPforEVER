@@ -19,7 +19,8 @@ the German window.
 - Pick **Everyone** to see how many players are free at each time.
 - Click a time to see who is free then, and which dungeons those players need most.
 - Your times and dungeons are shared with the guild (see below). Everyone enters their own: on someone
-  else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
+  else's page you see their week and the dungeons they still need, as their own IPforEVER shared them, but
+  you can't change them.
 
 ![The Dungeons tab in German for Everyone (Alle): a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
 

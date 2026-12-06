@@ -54,6 +54,7 @@ Locale.TRANSLATIONS.deDE = {
         "Klicke die Zeiten an, zu denen du meistens spielen kannst, und hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
     ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
     ["Dungeons %s still needs"] = "Offene Dungeons von %s",
+    ["%s has no dungeons ticked."] = "%s hat keine Dungeons abgehakt.",
     ["What the players free on %s still need"] = "Was die am %s freien Spieler noch brauchen",
     ["What everyone still needs"] = "Was alle noch brauchen",
     ["The players free then have no dungeons ticked."] = "Die Spieler, die dann frei sind, haben keine Dungeons abgehakt.",
