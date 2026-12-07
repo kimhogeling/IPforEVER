@@ -1,0 +1,11 @@
+# What the release zip leaves out (git archive, see "Releases" in CLAUDE.md).
+# The game never loads these: they're only for working on the addon.
+# The zip keeps everything else, so a new file the game needs is in it by itself.
+.gitattributes              export-ignore
+.gitignore                  export-ignore
+CLAUDE.md                   export-ignore
+docs                        export-ignore
+Tests/run.lua               export-ignore
+Tests/FakeGame.lua          export-ignore
+Tests/WindowTest.lua        export-ignore
+Tests/GuildSimulation.lua   export-ignore

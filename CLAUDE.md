@@ -134,3 +134,20 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 
 - Remote: `ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git` (port 2222, not 22). Branch `main`.
 - Stage files by name, not `git add -A`: editor folders and stray files must stay out.
+
+## Releases
+
+Colleagues install from a zip on GitLab's Releases page (see "Install" in the README).
+
+1. Raise `## Version` in `IPforEVER.toc`, commit, and push.
+2. Tag that commit `v<version>` and push the tag.
+3. Build the zip from the tag. `.gitattributes` decides what's left out (`export-ignore`): a new file
+   only for development needs a line there.
+
+   ```bash
+   git archive --format=zip --prefix=IPforEVER/ -o IPforEVER-<version>.zip v<version>
+   ```
+
+4. Check it: every file the `.toc` lists is in it, under `IPforEVER/`, and nothing else is missing.
+5. `glab release create v<version> IPforEVER-<version>.zip --name "IPforEVER <version>" --notes-file <notes>`.
+   The notes say what changed and how to install or update.

@@ -84,13 +84,24 @@ The details are in [How data sharing works](#how-data-sharing-works).
 
 ## Install
 
-1. Get the files in one of two ways:
-   - Download **Code → Download source code → zip** on GitLab.
-   - Clone the project with git (see below).
-2. Put the folder into `World of Warcraft/_forever_/Interface/AddOns/` and name it exactly
-   **`IPforEVER`**. The folder name must match the `.toc` file inside it (`IPforEVER.toc`), or the game
-   ignores the addon. A downloaded zip unpacks as something like `ipforever-main`, so rename it.
+1. On GitLab, open **Deploy → Releases** and download the newest `IPforEVER-<version>.zip`.
+2. Unzip it. It holds one folder, **`IPforEVER`**. Put that folder into
+   `World of Warcraft/_forever_/Interface/AddOns/`.
 3. Start the game. If the addon doesn't show up, check the **AddOns** button on the character selection screen.
+
+**To update:** close the game, move the old `IPforEVER` folder to the Trash, put the new one in its place,
+and start the game. Your saved data (free times, wishes and so on) is kept in the game's `WTF` folder, not
+in the addon's folder, so it stays.
+
+### For developers: the source code
+
+The release zip leaves out the developer files (the tests that run on your Mac, `CLAUDE.md`, the
+screenshots). To work on the addon, get the whole project instead, in one of two ways:
+
+- Download **Code → Download source code → zip** on GitLab. It unpacks as something like `ipforever-main`:
+  rename the folder to exactly **`IPforEVER`**. The folder name must match the `.toc` file inside it
+  (`IPforEVER.toc`), or the game ignores the addon.
+- Clone the project with git (see below).
 
 With git (macOS):
 
@@ -132,6 +143,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Tests/` | A tiny test harness and the tests for `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua` and `Wishes.lua`; `FakeGame.lua`, a fake WoW to run the whole addon on your Mac; and two tests that use it: `WindowTest.lua` (the window, in English and German) and `GuildSimulation.lua` (a guild of fake games sharing with each other) |
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
+| `.gitattributes` | What the release zip leaves out: the files only needed for development |
 | `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
 
 ### Set your editor to Lua 5.1
