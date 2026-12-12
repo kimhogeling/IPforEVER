@@ -45,20 +45,20 @@ Locale.TRANSLATIONS.deDE = {
     ["usually"] = "meist",
     ["Next 7 days"] = "Nächste 7 Tage",
     ["Usual week"] = "Gewohnte Woche",
-    ["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."] =
-        "Klicke eine Zeit an: frei (oder nicht), nur an diesem Tag. „meist“: aus deiner gewohnten Woche.",
+    ["Click an evening to say you're free (or not) on that date only. 'usually': from your usual week."] =
+        "Klicke einen Abend an: frei (oder nicht), nur an diesem Tag. „meist“: aus deiner gewohnten Woche.",
     ["Nobody is free."] = "Niemand ist frei.",
     ["%s: nobody is free."] = "%s: Niemand ist frei.",
     ["%s, %d free: %s"] = "%s, %d frei: %s",
-    ["Nobody has shared times yet. Click your name on the left to enter yours."] =
-        "Noch niemand hat Zeiten geteilt. Klicke links auf deinen Namen, um deine einzutragen.",
+    ["Nobody has shared evenings yet. Click your name on the left to enter yours."] =
+        "Noch niemand hat Abende geteilt. Klicke links auf deinen Namen, um deine einzutragen.",
     ["%s has no dungeons ticked."] = "%s hat keine Dungeons abgehakt.",
-    ["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."] =
-        "In den letzten 30 Tagen hat niemand Zeiten eingetragen. Klicke links auf deinen Namen, um deine einzutragen.",
+    ["Nobody has entered evenings in the last 30 days. Click your name on the left to enter yours."] =
+        "In den letzten 30 Tagen hat niemand Abende eingetragen. Klicke links auf deinen Namen, um deine einzutragen.",
     ["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."] =
         "Von %s selbst geteilt (über IPforEVER), %s. Über 30 Tage alt: zählt bei Alle nicht mit.",
-    ["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"] =
-        "Deine Zeiten und Dungeons sind über 30 Tage alt und zählen bei Alle nicht mit. Stimmen sie noch?",
+    ["Your evenings and dungeons are over 30 days old and don't count for Everyone. Still right?"] =
+        "Deine Abende und Dungeons sind über 30 Tage alt und zählen bei Alle nicht mit. Stimmen sie noch?",
     ["Still right"] = "Stimmt noch",
     ["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."] =
         "Die Gruppensuche hat noch keine Dungeons geliefert. Schließe dieses Fenster und öffne es gleich noch einmal.",
@@ -142,10 +142,10 @@ Locale.TRANSLATIONS.deDE = {
     ["What %s wants to do (click to tick)"] = "Was %s machen will (zum Abhaken anklicken)",
     ["Times & Appointments"] = "Zeit & Termine",
     ["Click your answer again to take it back."] = "Klicke deine Antwort noch einmal an, um sie zurückzunehmen.",
-    ["Click the times you can usually play. Guild members with IPforEVER see them."] =
-        "Klicke die Zeiten an, zu denen du meistens spielen kannst. Gildenmitglieder mit IPforEVER sehen sie.",
-    ["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."] =
-        "%s hat noch keine Zeiten geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
+    ["Click the evenings you can usually play. Guild members with IPforEVER see them."] =
+        "Klicke die Abende an, an denen du meistens spielen kannst. Gildenmitglieder mit IPforEVER sehen sie.",
+    ["%s hasn't shared any evenings yet. Each player enters their own, in their own IPforEVER."] =
+        "%s hat noch keine Abende geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
     ["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."] =
         "%s hat noch keine Dungeons geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
     ["What's planned"] = "Was geplant ist",

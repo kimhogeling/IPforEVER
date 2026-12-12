@@ -168,8 +168,8 @@ local function RunWindowTest(locale)
 
     ns.ToggleWindow()
     Check("The window opens on the Times & Appointments tab", game.selectedTab, TIMES)
-    Check("It says nobody has shared times yet",
-        Shows(L["Nobody has shared times yet. Click your name on the left to enter yours."]), true)
+    Check("It says nobody has shared evenings yet",
+        Shows(L["Nobody has shared evenings yet. Click your name on the left to enter yours."]), true)
     Look("Times tab, Everyone")
     game.Hover(Cell(4, "evening"))
     Check("A time's tooltip says who is free", Has(game.tooltip, L["Nobody is free."]), true)
@@ -241,8 +241,8 @@ local function RunWindowTest(locale)
     local function DungeonRow(id)
         return game.Find(function(o) return rawget(o, "dungeonID") == id and o:IsVisible() end)
     end
-    Check("Carl hasn't shared times: his page says each player enters their own",
-        Shows(string.format(L["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
+    Check("Carl hasn't shared evenings: his page says each player enters their own",
+        Shows(string.format(L["%s hasn't shared any evenings yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
     Check("... nor dungeons: no list, and the page says why",
         tostring(Shows(string.format(L["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."], "Carl")))
         .. " " .. tostring(DungeonRow(799) ~= nil), "true false")
@@ -270,7 +270,7 @@ local function RunWindowTest(locale)
         .. " " .. tostring(Cell(1, "afternoon") ~= nil), "true true true false")
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your next 7 days: a click counts for that date only",
-        Shows(L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]), true)
+        Shows(L["Click an evening to say you're free (or not) on that date only. 'usually': from your usual week."]), true)
     game.Click(Cell(2, "evening"))
     local mine = ns.db.players["Kim Surname"]
     Check("A click marks tomorrow evening free, that date only, with a time to be shared",
@@ -302,7 +302,7 @@ local function RunWindowTest(locale)
     Check("Your own week can be clicked", Cell(4, "evening"):IsMouseEnabled(), true)
     game.Click(Cell(4, "evening"))
     Check("Your own week says the guild sees it",
-        Shows(L["Click the times you can usually play. Guild members with IPforEVER see them."]), true)
+        Shows(L["Click the evenings you can usually play. Guild members with IPforEVER see them."]), true)
     Check("A click marks your Thursday evening free", Shows(L["free"]), true)
     Check("What you enter for yourself gets a time, to be shared", mine.slotsTime, 1796000000)
     Look("Times tab, you")
@@ -615,8 +615,8 @@ local function RunWindowTest(locale)
     game.Click(EveryoneRow())
     Check("A month later: your and Anna's Thursday evening don't count for Everyone any more",
         FakeGame.Plain(Cell(4, "evening").text._text), "")
-    Check("... and the line under the week says nobody entered times lately",
-        Shows(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."]), true)
+    Check("... and the line under the week says nobody entered evenings lately",
+        Shows(L["Nobody has entered evenings in the last 30 days. Click your name on the left to enter yours."]), true)
     Look("Times tab, Everyone, a month later")
     game.Click(game.PlayerRow("Anna"))
     Check("Anna's page says her week is old and not counted",
@@ -629,7 +629,7 @@ local function RunWindowTest(locale)
     Check("Anna's page has no button to keep her times: only she can", StillRightButton():IsVisible(), false)
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your page asks if your times and dungeons are still right",
-        tostring(Shows(L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]))
+        tostring(Shows(L["Your evenings and dungeons are over 30 days old and don't count for Everyone. Still right?"]))
         .. " " .. tostring(StillRightButton():IsVisible()), "true true")
     Look("Times tab, you, a month later")
     game.Click(StillRightButton())

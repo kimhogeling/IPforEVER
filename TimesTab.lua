@@ -818,11 +818,11 @@ local function PlayerInfoText(name)
     local now = GetServerTime()
     if ns.IsYours(name) then
         if Planner.NeedsReview(player, now) then
-            return L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]
+            return L["Your evenings and dungeons are over 30 days old and don't count for Everyone. Still right?"]
         elseif not showWeek then
-            return L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]
+            return L["Click an evening to say you're free (or not) on that date only. 'usually': from your usual week."]
         end
-        return L["Click the times you can usually play. Guild members with IPforEVER see them."]
+        return L["Click the evenings you can usually play. Guild members with IPforEVER see them."]
     end
     local shared = math.max(player.slotsTime or 0, player.daysTime or 0, player.needsTime or 0)
     if shared > 0 then
@@ -834,7 +834,7 @@ local function PlayerInfoText(name)
         end
         return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age) .. "|r"
     end
-    return string.format(L["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."],
+    return string.format(L["%s hasn't shared any evenings yet. Each player enters their own, in their own IPforEVER."],
         UI.ShortName(name))
 end
 
@@ -871,9 +871,9 @@ local function RefreshInfo()
             info:SetText(string.format(L["Best evening so far: %s, %d free. Click an evening to plan it."], bestWhen, #best.names))
         elseif Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1] then
             -- There are times, but all of them are old.
-            info:SetText(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."])
+            info:SetText(L["Nobody has entered evenings in the last 30 days. Click your name on the left to enter yours."])
         else
-            info:SetText(L["Nobody has shared times yet. Click your name on the left to enter yours."])
+            info:SetText(L["Nobody has shared evenings yet. Click your name on the left to enter yours."])
         end
     end
 end
