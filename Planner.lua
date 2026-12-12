@@ -178,6 +178,39 @@ function Planner.BlockAt(hour, minute, blocks)
     return found
 end
 
+-- The appointments by the date and time block they fall in, and who comes:
+--   { ["1215:evening"] = { appointments = { ... }, coming = { ["Halsin Pierog"] = true } } }
+-- "upcoming": as Appointments.Upcoming lists them (guild members only). One
+-- before the first block of its day counts for the first: a run at 19:00 is
+-- that evening's. Who comes: whoever answered tank, healer or damage, and the
+-- planner, unless they answered maybe or no themselves.
+function Planner.PlannedOn(upcoming, blocks, date)
+    local planned = {}
+    for _, appointment in ipairs(upcoming) do
+        local clock = date("*t", appointment.start)
+        local blockID = Planner.BlockAt(clock.hour, clock.min, blocks) or blocks[1].id
+        local key = string.format("%02d%02d", clock.month, clock.day) .. ":" .. blockID
+        planned[key] = planned[key] or { appointments = {}, coming = {} }
+        local entry = planned[key]
+        table.insert(entry.appointments, appointment)
+        local answers = appointment.answers
+        entry.coming[appointment.organizer] = true
+        for _, answer in ipairs({ "M", "N" }) do
+            for _, name in ipairs(answers[answer]) do
+                if name == appointment.organizer then
+                    entry.coming[name] = nil
+                end
+            end
+        end
+        for _, answer in ipairs({ "T", "H", "D" }) do
+            for _, name in ipairs(answers[answer]) do
+                entry.coming[name] = true
+            end
+        end
+    end
+    return planned
+end
+
 -- The player's exception for that date and time block: true (free), false
 -- (not this time), or nil (none: the usual week counts). With "now", a
 -- record older than DAYS_VALID has none.
@@ -257,10 +290,14 @@ function Planner.KeepDays(player, days, now)
 end
 
 -- The names of everyone in the guild who is free on that date at that time, A to Z.
-function Planner.FreeOn(players, day, blockID, now)
+-- Who comes to the appointments then counts as free, too: "planned" from
+-- PlannedOn (optional).
+function Planner.FreeOn(players, day, blockID, now, planned)
+    local then_ = planned and planned[day.key .. ":" .. blockID]
+    local coming = then_ and then_.coming or {}
     local names = {}
     for name, player in pairs(players) do
-        if Planner.InGuild(player) and Planner.IsFreeOn(player, day, blockID, now) then
+        if Planner.InGuild(player) and (coming[name] or Planner.IsFreeOn(player, day, blockID, now)) then
             table.insert(names, name)
         end
     end
@@ -269,11 +306,11 @@ end
 
 -- Like BestSlots, for dates: { { day = <from NextDays>, blockID = "late", names = { ... } }, ... },
 -- the most free players first, then by date and time of day.
-function Planner.BestDays(players, days, blocks, now)
+function Planner.BestDays(players, days, blocks, now, planned)
     local slots, order = {}, {}
     for _, day in ipairs(days) do
         for _, block in ipairs(blocks) do
-            local names = Planner.FreeOn(players, day, block.id, now)
+            local names = Planner.FreeOn(players, day, block.id, now, planned)
             if #names > 0 then
                 local slot = { day = day, blockID = block.id, names = names }
                 table.insert(slots, slot)

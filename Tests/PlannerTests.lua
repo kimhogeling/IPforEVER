@@ -261,6 +261,41 @@ local function DefineTests(Planner, test, expect)
         })
     end)
 
+    -- Appointments as Appointments.Upcoming lists them, for PlannedOn.
+    local function Planned(organizer, hour, answers, month, day)
+        local all = { T = {}, H = {}, D = {}, M = {}, N = {} }
+        for answer, names in pairs(answers or {}) do all[answer] = names end
+        return { organizer = organizer, dungeon = 799, answers = all,
+                 start = time({ year = 2026, month = month or 12, day = day or 4, hour = hour, min = 30 }) }
+    end
+
+    test("PlannedOn: the appointments by date and time block, and who comes", function()
+        local run = Planned("Anna", 19, { T = { "Ben" }, H = { "Carl" }, D = { "Dora" }, M = { "Ed" }, N = { "Fay" } })
+        local outing = Planned("Gil", 15, {}, 12, 5)
+        local planned = Planner.PlannedOn({ run, outing }, BLOCKS, date)
+        expect(planned["1204:evening"], { appointments = { run },
+            coming = { Anna = true, Ben = true, Carl = true, Dora = true } })   -- not maybe, not no
+        expect(planned["1205:afternoon"].appointments, { outing })
+    end)
+
+    test("PlannedOn: before the first block counts for the first; a planner who says no doesn't come", function()
+        local early = Planned("Anna", 9, { N = { "Anna" } })
+        local planned = Planner.PlannedOn({ early }, BLOCKS, date)
+        expect(planned["1204:afternoon"], { appointments = { early }, coming = {} })
+    end)
+
+    test("FreeOn and BestDays: whoever comes to an appointment then is free", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Ben  = NewPlayer({ days = { ["1204:evening"] = false } }),   -- said no, then signed up
+            Carl = NewPlayer({}),
+        }
+        local planned = Planner.PlannedOn({ Planned("Anna", 20, { T = { "Ben" } }) }, BLOCKS, date)
+        expect(Planner.FreeOn(players, THU, "evening", nil, planned), { "Anna", "Ben" })
+        expect(Planner.FreeOn(players, FRI, "evening", nil, planned), {})
+        expect(Planner.BestDays(players, { THU }, BLOCKS, nil, planned)[1].names, { "Anna", "Ben" })
+    end)
+
     test("KeepDays drops exceptions for dates that aren't coming up any more", function()
         local player = NewPlayer({ days = { ["1203:evening"] = true, ["1204:late"] = false } })
         expect(Planner.KeepDays(player, { THU, FRI }), true)

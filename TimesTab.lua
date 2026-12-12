@@ -115,14 +115,20 @@ local function DayAndBlock(start)
     return Planner.DayAt(start, GetServerTime(), date, time), Planner.BlockAt(clock.hour, clock.min, ns.BLOCKS)
 end
 
+-- The appointments coming up, by date and time block, and who comes to them
+-- (Planner.PlannedOn).
+local function Planned()
+    return Planner.PlannedOn(Appointments.Upcoming(ns.db.players, GetServerTime()), ns.BLOCKS, date)
+end
+
 -- Who in the guild is free at "start", on that date: the exceptions for that
--- date count, else the usual week.
+-- date count, else the usual week; and whoever comes to an appointment then.
 local function FreeAt(start)
     local day, blockID = DayAndBlock(start)
     if not blockID then
         return {}
     end
-    return Planner.FreeOn(ns.db.players, day, blockID, GetServerTime())
+    return Planner.FreeOn(ns.db.players, day, blockID, GetServerTime(), Planned())
 end
 
 -- What the players "names" want to do, the most-wanted first, at their level:
@@ -183,7 +189,15 @@ local function FreeThen(day, blockID)
     if showWeek then
         return Planner.FreePlayers(ns.db.players, day, blockID, GetServerTime())
     end
-    return Planner.FreeOn(ns.db.players, NextDays()[day], blockID, GetServerTime())
+    return Planner.FreeOn(ns.db.players, NextDays()[day], blockID, GetServerTime(), Planned())
+end
+
+-- What's planned in that cell, in the next 7 days: { appointments, coming }, or nil.
+local function PlannedIn(cell, planned)
+    if showWeek then
+        return nil   -- the usual week has no dates
+    end
+    return (planned or Planned())[NextDays()[cell.day].key .. ":" .. cell.blockID]
 end
 
 -- "Thu from 20:00" in the usual week, "Thu 18.12. from 20:00" in the next 7 days.
@@ -277,7 +291,7 @@ local function OnCellClick(cell)
     ns.RefreshWindow()
 end
 
--- In the Everyone view, hovering a cell lists who is free then.
+-- In the Everyone view, hovering a cell lists what's planned then, and who is free.
 local function ShowCellTooltip(cell)
     if UI.selectedName then
         return
@@ -285,6 +299,11 @@ local function ShowCellTooltip(cell)
     local names = FreeThen(cell.day, cell.blockID)
     GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
     GameTooltip:SetText(CellText(cell))
+    local planned = PlannedIn(cell)
+    for _, appointment in ipairs(planned and planned.appointments or {}) do
+        GameTooltip:AddLine(ns.ClockText(appointment.start) .. " " .. ns.WhatText(appointment) .. ", "
+            .. string.format(L["planned by %s"], UI.ShortName(appointment.organizer)), 1, 0.82, 0)
+    end
     if #names == 0 then
         GameTooltip:AddLine(L["Nobody is free."], 1, 1, 1)
     else
@@ -317,6 +336,13 @@ for blockIndex, block in ipairs(ns.BLOCKS) do
         cell.fill = cell:CreateTexture(nil, "BORDER")         -- the cell's color
         cell.fill:SetPoint("TOPLEFT", 2, -2)
         cell.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+
+        cell.planned = cell:CreateTexture(nil, "ARTWORK")     -- gold strip: something is planned that evening
+        cell.planned:SetPoint("BOTTOMLEFT", 2, 2)
+        cell.planned:SetPoint("BOTTOMRIGHT", -2, 2)
+        cell.planned:SetHeight(3)
+        cell.planned:SetColorTexture(1, 0.82, 0, 1)
+        cell.planned:Hide()
 
         local highlight = cell:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetAllPoints(cell.fill)
@@ -787,8 +813,13 @@ local function RefreshGrid()
     end
     -- Someone else's days don't take the mouse: no highlight, nothing to click.
     local clickable = UI.selectedName == nil or ShowsYours()
+    local planned = Planned()
     for _, cell in ipairs(cells) do
         cell:EnableMouse(clickable)
+        -- The gold strip: on Everyone, any appointment then; on a player's
+        -- page, one they plan or come to.
+        local there = PlannedIn(cell, planned)
+        cell.planned:SetShown(there ~= nil and (UI.selectedName == nil or there.coming[UI.selectedName] == true))
         if UI.selectedName then
             local player = ns.db.players[UI.selectedName]
             if not showWeek then
@@ -860,7 +891,7 @@ local function RefreshInfo()
             best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS, now)[1]
             bestWhen = best and ns.DAYS[best.day] .. " " .. ns.BlockLabel(best.blockID)
         else
-            best = Planner.BestDays(ns.db.players, NextDays(), ns.BLOCKS, now)[1]
+            best = Planner.BestDays(ns.db.players, NextDays(), ns.BLOCKS, now, Planned())[1]
             bestWhen = best and DateText(best.day) .. " " .. ns.BlockLabel(best.blockID)
         end
         local _, dungeon, wanting = WantText(best and best.names or {})

@@ -552,6 +552,23 @@ local function RunWindowTest(locale)
         "true true")
     local row = AppointmentRow("Anna", deadmines)
     Check("... and Anna's has no cancel button for you", ButtonWithText(L["Cancel"], row), nil)
+
+    -- In the grid: the evenings with an appointment have a gold strip.
+    local column = ns.Planner.DayAt(deadmines, clock, os.date, os.time).offset + 1
+    local function Strips()
+        local shown = {}
+        for day = 1, 7 do
+            if Cell(day, "evening").planned:IsShown() then table.insert(shown, day) end
+        end
+        return table.concat(shown, ",")
+    end
+    Check("The evenings with an appointment have a gold strip: tomorrow, and Anna's", Strips(), "2," .. column)
+    game.Hover(Cell(column, "evening"))
+    Check("Hovering one lists what's planned", Has(game.tooltip, ns.ClockText(deadmines) .. " " .. T.Deadmines .. ", "
+        .. string.format(L["planned by %s"], "Anna")), true)
+    Check("... and you're not free then yet", Has(game.tooltip, "Kim"), false)
+    Look("Tooltip of an evening with an appointment", game.tooltip)
+
     game.Click(AnswerButton(row, "H"))
     Check("\"Healer\" signs you up as healer, shared with the guild",
         tostring(Appointments.AnswerOf(mine, "Anna", deadmines)) .. " " .. tostring(mine.signupsTime), "H " .. clock)
@@ -567,6 +584,15 @@ local function RunWindowTest(locale)
     Check("Clicking \"Healer\" again takes it back", Appointments.AnswerOf(mine, "Anna", deadmines), nil)
     game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "D"))
     Check("Then \"Damage\"", Appointments.AnswerOf(mine, "Anna", deadmines), "D")
+    game.Hover(Cell(column, "evening"))
+    Check("Coming to it, you count as free that evening", Has(game.tooltip, "Kim"), true)
+    game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "M"))
+    game.Hover(Cell(column, "evening"))
+    Check("... but not with \"Maybe\"", Has(game.tooltip, "Kim"), false)
+    game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "D"))
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your page: a gold strip on the evenings you plan or come to", Strips(), "2," .. column)
 
     game.Click(game.PlayerRow("Anna"))
     Check("A player's page lists what they want to do, not the appointments", AppointmentRow("Anna", deadmines), nil)

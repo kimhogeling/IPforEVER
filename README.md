@@ -28,6 +28,9 @@ We meet in the evening, from 20:00, so there's one row: the evenings.
   their page, a dungeon they're too high for shows in grey.
 - Pick **Everyone** to see how many players are free each evening. Hover one to see who. The line below
   suggests the best evening, and which dungeon most of the players free then want.
+- In the next 7 days, an evening with an appointment has a **gold strip** at the bottom; hover it to see
+  what's planned. Whoever planned it, or answered Tank, Healer or Damage, counts as free that evening
+  (Maybe and No don't). On a player's page, the strip marks the evenings they plan or come to.
 - On **Everyone**, click an evening to plan something then: who is free, what they want to do together, and a
   form, set to 20:00 and the dungeon most of them want. Change the day, the time or the dungeon with the arrows,
   or pick a title of your own, like "Guild outing". Click **Plan**. You can plan up to two weeks ahead, and have
