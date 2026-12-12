@@ -180,11 +180,14 @@ function ns.AppointmentsChanged()
     local now = GetServerTime()
     for name in pairs(ns.YourCharacters()) do
         local player = ns.db.players[name]
-        if player and Appointments.DropOver(player, now) then
-            ns.Entered(name, "A")
-        end
-        if player and Appointments.PruneClosed(player, ns.db.players, now) then
-            ns.Entered(name, "S")
+        -- inGuild: an alt in another guild has nothing to do with our appointments.
+        if player and player.inGuild ~= false then
+            if Appointments.DropOver(player, now) then
+                ns.Entered(name, "A")
+            end
+            if Appointments.PruneClosed(player, ns.db.players, now) then
+                ns.Entered(name, "S")
+            end
         end
     end
     ns.TellAppointments()

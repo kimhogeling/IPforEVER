@@ -50,6 +50,14 @@ ns.Plain = Plain
 -- Your guild
 ---------------------------------------------------------------------------
 
+-- The guild the addon works in. In any other guild (or none) it stays quiet:
+-- it reads no roster, sends and takes in no messages, and changes no saved
+-- data. The saved data is one list for your whole account, so another guild's
+-- members would mix with ours, and tidying up would drop your promises and
+-- answers to IPforEVER's wishes and appointments (their players aren't in
+-- that guild). For now: IPforEVER only.
+ns.GUILD = "IPforEVER"
+
 -- Your guild's name, or nil when you're not in a guild (or the game
 -- doesn't know it yet, right after logging in).
 function ns.GuildName()
@@ -61,6 +69,11 @@ function ns.GuildName()
         return nil
     end
     return name
+end
+
+-- True when the character you play is in ns.GUILD (and the game knows it already).
+function ns.InOurGuild()
+    return ns.GuildName() == ns.GUILD
 end
 
 -- Your guild's name the way the game shows it under a character's name,
@@ -123,9 +136,10 @@ local function Me()
 end
 
 -- Copies every guild member's name, class and level into our saved players,
--- and works out which of them is you (see Planner.OwnName).
+-- and works out which of them is you (see Planner.OwnName). Only in our guild:
+-- everything else waits for that (ns.OwnPlayerKey stays nil).
 function ns.ReadRoster()
-    if not IsInGuild() then
+    if not ns.InOurGuild() then
         return
     end
     local roster = {}

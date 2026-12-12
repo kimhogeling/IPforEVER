@@ -66,6 +66,16 @@ local ROSTER = {
       account = "Halsin Pierog" },   -- Halsin's alt: same account, so the same saved data
 }
 
+-- Another guild. Sacredo is Halsin's alt (the same account), but in that guild.
+local OTHER_GUILD = "Die Anderen"
+local OTHER_ROSTER = {
+    { name = "Sacredo Pierog", first = "Sacredo", level = 20, class = "WARLOCK", guid = "Player-93-S",
+      account = "Halsin Pierog", guild = OTHER_GUILD, roster = nil },
+    { name = "Stranger Danger", first = "Stranger", level = 30, class = "ROGUE", guid = "Player-93-Z",
+      guild = OTHER_GUILD },
+}
+OTHER_ROSTER[1].roster = OTHER_ROSTER
+
 -- The Group Finder's dungeons in every game.
 local DEADMINES = 799
 local DUNGEONS = { [DEADMINES] = { fullName = "Deadmines", minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
@@ -83,8 +93,8 @@ local online = {}                 -- the games online right now, by player name
 local saved = {}                  -- each account's saved data (IPforEVERDB) while logged out
 local stats = { sent = 0, throttled = 0, worstWindow = 0 }
 
--- The guild's addon channel: a message reaches every game online, the
--- sender's too. Like the real server, it refuses more than ten messages from
+-- The guild's addon channel: a message reaches every game online in the
+-- sender's guild, the sender's too. Like the real server, it refuses more than ten messages from
 -- one player in ten seconds.
 local function SendToGuild(game, prefix, text, channel)
     local results = game.env.Enum.SendAddonMessageResult
@@ -100,7 +110,9 @@ local function SendToGuild(game, prefix, text, channel)
     stats.worstWindow = math.max(stats.worstWindow, recent + 1)
     stats.sent = stats.sent + 1
     for _, other in pairs(online) do
-        other.Fire("CHAT_MSG_ADDON", prefix, text, channel, game.member.first)
+        if other.guildName == game.guildName then
+            other.Fire("CHAT_MSG_ADDON", prefix, text, channel, game.member.first)
+        end
     end
     return results.Success
 end
@@ -119,7 +131,8 @@ local function NewGame(member, professions, gameNames, more)
     local game = FakeGame.New({
         folder = folder,
         member = member,
-        roster = ROSTER,
+        roster = member.roster or ROSTER,
+        guildName = member.guild,
         isOnline = function(name) return online[name] ~= nil end,
         professions = professions,
         gameNames = gameNames,
@@ -568,6 +581,34 @@ Run(90)
 Check("Ben's game knows it's cancelled", Appointment(ben, "Anna Smith", run), nil)
 Check("... and dropped his answer", Answered(ben, "Ben Jones", "Anna Smith", run), nil)
 Check("... and Halsin's game knows that too", Answered(halsin, "Ben Jones", "Anna Smith", run), nil)
+
+print("Evening 8: Halsin says he'll come to Anna's next run as healer")
+ShowAppointments(anna, "Anna Smith")
+anna.env.IPforEVERAppointmentTitle:SetText("Scarlet Monastery")
+anna.PressEnter(anna.env.IPforEVERAppointmentTitle)
+local scarlet = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
+Run(40)
+ShowAppointments(halsin, nil)
+halsin.Click(AppointmentRow(halsin, "Anna Smith", scarlet).answerButtons.H)
+Run(40)
+Check("Anna's game knows Halsin comes as healer", Answered(anna, "Halsin Pierog", "Anna Smith", scarlet), "H")
+
+print("Then Halsin plays his alt Sacredo, who is in another guild")
+LogOut(halsin)
+local sacredo = NewGame(OTHER_ROSTER[1], {})
+LogIn(sacredo)
+Run(60)
+Check("Sacredo's game, in another guild, sent nothing", #sacredo.sentTimes, 0)
+Check("... and kept nothing of that guild", sacredo.ns.db.players["Stranger Danger"], nil)
+sacredo.ns.ToggleWindow()
+for _, line in ipairs(sacredo.printed) do print("   " .. FakeGame.Plain(line)) end
+Check("/ip says IPforEVER works in its guild only: no window",
+    tostring(sacredo.env.IPforEVERWindow:IsShown()) .. " " .. #Told(sacredo, "only works in the guild <IPforEVER>"), "false 1")
+LogOut(sacredo)
+LogIn(halsin)
+Run(60)
+Check("Back on Halsin: his answer is still there", Answered(halsin, "Halsin Pierog", "Anna Smith", scarlet), "H")
+Check("... and Anna's game still knows it", Answered(anna, "Halsin Pierog", "Anna Smith", scarlet), "H")
 
 print(string.format("\nMessages sent: %d; refused as too fast: %d; most from one player in 10 s: %d",
     stats.sent, stats.throttled, stats.worstWindow))

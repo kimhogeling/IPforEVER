@@ -148,6 +148,8 @@ end
 function ns.ToggleWindow()
     if window:IsShown() then
         window:Hide()
+    elseif not ns.InOurGuild() then
+        ns.Say(string.format(L["IPforEVER only works in the guild %s for now."], "<" .. ns.GUILD .. ">"))
     else
         window:Show()
     end

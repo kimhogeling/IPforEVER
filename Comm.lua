@@ -52,7 +52,7 @@ end
 -- Shares a record of yours, or of another of your characters (see ns.IsYours),
 -- after a short wait (OWN_DELAY), so a run of changes goes out as one message.
 function ns.ShareYours(kind, name, delay)
-    if name and IsInGuild() then
+    if name and ns.InOurGuild() then
         QueueRecord(kind, name, delay or OWN_DELAY)
     end
 end
@@ -73,7 +73,7 @@ end
 -- yours, and ask the others what they know.
 function ns.StartSharing()
     local me = ns.OwnPlayerKey()
-    if started or not IsInGuild() or not me then
+    if started or not ns.InOurGuild() or not me then
         return
     end
     started = true
@@ -97,7 +97,7 @@ end
 ---------------------------------------------------------------------------
 
 local function SendNext()
-    if GetTime() < restUntil or not IsInGuild() then
+    if GetTime() < restUntil or not ns.InOurGuild() then
         return
     end
     local message = Sharing.Next(outbox, GetTime())
@@ -157,7 +157,8 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("CHAT_MSG_ADDON")
 events:SetScript("OnEvent", function(self, event, prefix, text, channel)
     -- "and ns.db": messages can arrive before PLAYER_LOGIN, before our data is ready.
-    if ns.db and ns.Plain(prefix) == PREFIX and ns.Plain(channel) == "GUILD" then
+    -- InOurGuild: in another guild, its members' messages are none of our business.
+    if ns.db and ns.Plain(prefix) == PREFIX and ns.Plain(channel) == "GUILD" and ns.InOurGuild() then
         OnMessage(ns.Plain(text))
     end
 end)

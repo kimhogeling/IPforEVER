@@ -85,6 +85,8 @@ Everyone who installs IPforEVER shares their own data automatically: the profess
 from the game, the free times and dungeons they enter for themselves on the Dungeons tab, their wishes
 and promises, and their appointments and answers. It goes over the guild's hidden addon channel. Nobody sees these messages in chat.
 
+- **Only in our guild.** For now, IPforEVER works in the guild <IPforEVER> only. With a character in another
+  guild (or none) it stays quiet: it sends nothing, takes in nothing, and changes no saved data. `/ip` says so.
 - **Everyone enters their own.** You can only change your own characters' free times, dungeons and wishes.
   Versions before 0.7 let you type in other players' data too. That was never shared, and it's removed when
   you log in with 0.7 or newer.

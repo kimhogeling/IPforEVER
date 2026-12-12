@@ -193,6 +193,7 @@ Locale.TRANSLATIONS.deDE = {
     ["%d days ago"] = "vor %d Tagen",
 
     -- Minimap button and /ip commands (Main.lua)
+    ["IPforEVER only works in the guild %s for now."] = "IPforEVER funktioniert vorerst nur in der Gilde %s.",
     ["Click to open or close the window."] = "Klicken: Fenster öffnen oder schließen.",
     ["Drag to move this button."] = "Ziehen: diesen Knopf verschieben.",
     ["Minimap button hidden. Type /ip minimap to show it again."] =

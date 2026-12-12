@@ -236,7 +236,8 @@ function ns.WishesChanged()
     local now = GetServerTime()
     for name in pairs(ns.YourCharacters()) do
         local player = ns.db.players[name]
-        if player and Wishes.PruneClosed(player, ns.db.players, now) then
+        -- inGuild: an alt in another guild has nothing to do with our wishes.
+        if player and player.inGuild ~= false and Wishes.PruneClosed(player, ns.db.players, now) then
             ns.Entered(name, "B")
         end
     end

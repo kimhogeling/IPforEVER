@@ -95,6 +95,14 @@ docs don't always apply.
 - **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
   directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
 
+## Our guild only
+
+For now the addon works in the guild `ns.GUILD` ("IPforEVER", `Data.lua`) only. `ns.InOurGuild()` guards the
+entry points: `ns.ReadRoster` (so `ns.OwnPlayerKey()` stays nil elsewhere, and everything that needs it waits),
+sending and receiving in `Comm.lua`, and `ns.ToggleWindow`. The saved data is one list per account, not per
+guild: never let another guild's roster or messages into it. When tidying up your characters' records, skip
+those not in the guild right now (`inGuild == false`).
+
 ## Saved data
 
 `IPforEVERDB`, in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`, saved at logout or `/reload`.

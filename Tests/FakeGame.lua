@@ -27,6 +27,7 @@ end
 --                guid = "Player-93-H", locale = "deDE" (optional, default English) }
 --   roster       the guild: a list of members like the one above. Change it, then
 --                Fire("GUILD_ROSTER_UPDATE"), to have someone join or leave.
+--   guildName    the guild's name (default "IPforEVER")
 --   isOnline     function(name): is that member online? (default: everyone is)
 --   professions  what GetProfessions and GetProfessionInfo report, by spellbook slot:
 --                { [1] = { "Tailoring", 120, 150 }, [4] = { "Cooking", 50, 75 } }
@@ -229,7 +230,8 @@ function FakeGame.New(options)
 
     ---------------------------------------------------------------- you and your guild
     env.IsInGuild = function() return true end
-    env.GetGuildInfo = function() return "IPforEVER" end
+    game.guildName = options.guildName or "IPforEVER"
+    env.GetGuildInfo = function() return game.guildName end
     env.GetNormalizedRealmName = function() return "Forever" end
     env.C_GuildInfo = { GuildRoster = function() end }
     env.GetNumGuildMembers = function() return #roster end
