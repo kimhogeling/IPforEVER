@@ -18,6 +18,8 @@ the German window.
 - Pick your name and click the times you can usually play. Then tick the dungeons you still need.
 - Pick **Everyone** to see how many players are free at each time.
 - Click a time to see who is free then, and which dungeons those players need most.
+- A player counts for a dungeon only while their level fits it: someone who ticked Deadmines at level 18
+  and is 40 now isn't counted. On their own page the dungeon shows in grey.
 - Your times and dungeons are shared with the guild (see below). Everyone enters their own: on someone
   else's page you see their week and the dungeons they still need, as their own IPforEVER shared them, but
   you can't change them.

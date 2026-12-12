@@ -102,14 +102,35 @@ local function DefineTests(Planner, test, expect)
 
     test("RankDungeons counts only the players it is given", function()
         local players = {
-            Anna = NewPlayer({ needs = { [799] = true, [816] = true } }),
-            Ben  = NewPlayer({ needs = { [799] = true } }),
-            Carl = NewPlayer({ needs = { [816] = true } }),
+            Anna = NewPlayer({ level = 20, needs = { [799] = true, [796] = true } }),
+            Ben  = NewPlayer({ level = 22, needs = { [799] = true } }),
+            Carl = NewPlayer({ level = 20, needs = { [796] = true } }),
         }
         local ranked = Planner.RankDungeons(players, { "Anna", "Ben" }, { DEADMINES, WAILING, STRAT })
         expect(ranked, {
             { dungeon = DEADMINES, names = { "Anna", "Ben" } },
-            { dungeon = STRAT,     names = { "Anna" } },
+            { dungeon = WAILING,   names = { "Anna" } },
+        })
+    end)
+
+    test("RankDungeons counts a player only while their level fits the dungeon", function()
+        local players = {
+            Anna = NewPlayer({ level = 20, needs = { [799] = true } }),
+            Ben  = NewPlayer({ level = 40, needs = { [799] = true } }),   -- ticked it long ago, too high now
+            Carl = NewPlayer({ level = 12, needs = { [799] = true } }),   -- not high enough yet
+        }
+        expect(Planner.RankDungeons(players, { "Anna", "Ben", "Carl" }, { DEADMINES }), {
+            { dungeon = DEADMINES, names = { "Anna" } },
+        })
+        -- Nobody fits: the dungeon is left out.
+        expect(Planner.RankDungeons(players, { "Ben", "Carl" }, { DEADMINES }), {})
+    end)
+
+    test("RankDungeons counts a player whose level isn't known", function()
+        local players = { Anna = NewPlayer({ needs = { [799] = true } }) }
+        players.Anna.level = nil
+        expect(Planner.RankDungeons(players, { "Anna" }, { DEADMINES }), {
+            { dungeon = DEADMINES, names = { "Anna" } },
         })
     end)
 
@@ -117,6 +138,7 @@ local function DefineTests(Planner, test, expect)
         local players = {
             Anna = NewPlayer({ needs = { [816] = true, [799] = true, [796] = true } }),
         }
+        players.Anna.level = nil   -- unknown level: every dungeon counts
         local ranked = Planner.RankDungeons(players, { "Anna" }, { STRAT, WAILING, DEADMINES })
         expect(#ranked, 3)
         expect(ranked[1].dungeon.name, "Deadmines")

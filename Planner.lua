@@ -116,14 +116,16 @@ end
 
 -- Which dungeons the given players still need, the most-needed first:
 --   { { dungeon = <a dungeon>, names = { "Anna", "Ben" } }, ... }
--- Only the players named in "names" count. Dungeons nobody needs are left out.
+-- Only the players named in "names" count, and only while their level fits
+-- the dungeon: someone who ticked Deadmines at 18 and is 40 now won't come.
+-- Dungeons nobody needs are left out.
 function Planner.RankDungeons(players, names, dungeons)
     local ranked = {}
     for _, dungeon in ipairs(dungeons) do
         local needers = {}
         for _, name in ipairs(names) do
             local player = players[name]
-            if player and Planner.Needs(player, dungeon.id) then
+            if player and Planner.Needs(player, dungeon.id) and Planner.LevelFits(player.level, dungeon) then
                 table.insert(needers, name)
             end
         end
