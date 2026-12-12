@@ -109,7 +109,7 @@ those not in the guild right now (`inGuild == false`).
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime`, `promisesTime`, `appointmentsTime` and `signupsTime` set means "from the player
+- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime`, `promisesTime`, `appointmentsTime`, `signupsTime` and `daysTime` set means "from the player
   themselves, shareable"; nil means not shared.
 - **Each player enters only their own data** (since 0.7): the window changes nothing of anyone but your own
   characters (`ns.IsYours`). Everyone else's comes from their own IPforEVER. Keep it that way. Hand entries
@@ -122,8 +122,9 @@ those not in the guild right now (`inGuild == false`).
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Seven kinds of records (`P` professions, `T` free times, `N` dungeons still needed, `W` wishes, `B`
-  promises to bring a wish, `A` appointments, `S` answers to appointments) and the request `R`.
+- Eight kinds of records (`P` professions, `T` free times in the usual week, `N` dungeons still needed, `W`
+  wishes, `B` promises to bring a wish, `A` appointments, `S` answers to appointments, `D` free or not on a
+  date of the next 7 days) and the request `R`.
   Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
   in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
 - Every message is 255 characters or less.

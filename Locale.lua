@@ -41,6 +41,12 @@ Locale.TRANSLATIONS.deDE = {
     -- Dungeons tab (DungeonsTab.lua)
     ["Dungeons"] = "Dungeons",
     ["free"] = "frei",
+    ["not"] = "nicht",
+    ["usually"] = "meist",
+    ["Next 7 days"] = "Nächste 7 Tage",
+    ["Usual week"] = "Gewohnte Woche",
+    ["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."] =
+        "Klicke eine Zeit an: frei (oder nicht), nur an diesem Tag. „meist“: aus deiner gewohnten Woche.",
     ["Nobody is free."] = "Niemand ist frei.",
     ["%s: nobody is free."] = "%s: Niemand ist frei.",
     ["%s, %d free: %s"] = "%s, %d frei: %s",

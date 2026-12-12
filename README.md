@@ -15,8 +15,11 @@ the German window.
 
 ### Dungeons
 
-- Pick your name and click the times you can usually play. Then tick the dungeons you still need.
-- Pick **Everyone** to see how many players are free at each time.
+- The tab opens on the **next 7 days**, today first, with their dates. Pick your name and click a time to
+  say you're free then (or, on a time you're usually free, not this time): that counts for that date only.
+- **Usual week** (top right) switches to Monday to Sunday: click the times you can usually play. In the next
+  7 days they show as "usually", unless you said otherwise for that date. Then tick the dungeons you still need.
+- Pick **Everyone** to see how many players are free at each time, in either view.
 - Click a time to see who is free then, and which dungeons those players need most.
 - A player counts for a dungeon only while their level fits it: someone who ticked Deadmines at level 18
   and is 40 now isn't counted. On their own page the dungeon shows in grey.
@@ -407,6 +410,7 @@ A message is one line of text, at most 255 characters, with fields separated by 
 | `B` | `B\tname\ttime\twisher:id;...` | `B\tAnna Smith\t1796000000\tBen Jones:5631;Jörg Weber:785` | What a player promised to bring, and to whom: by wisher A to Z, then by item ID. Empty: no promises. |
 | `A` | `A\tname\ttime\tstart:dID;start:tTitle;...` | `A\tAnna Smith\t1796000000\t1796050800:d799;1796137200:tGuild outing` | A player's appointments: when each starts (the realm's clock), and a dungeon (Group Finder ID) or a title; soonest first. Empty: none. |
 | `S` | `S\tname\ttime\tplanner:start:answer;...` | `S\tBen Jones\t1796000000\tAnna Smith:1796050800:T` | A player's answers: whose appointment, when it starts, and `T`, `H`, `D`, `M` or `N`. By planner A to Z, then by start. Empty: none. |
+| `D` | `D\tname\ttime\tblock=MMDD±,...;...` | `D\tHalsin Pierog\t1796000000\tevening=1204-,1205+` | A player's exceptions for dates of the next 7 days: for each time block (A to Z), the dates by month and day, `+` free, `-` not this time. Here: not on 4 December 18–21 (though usually free then), but on 5 December. Without the year: a `D` older than 8 days counts for nothing. Empty: none. |
 | `R` | `R\tid` | `R\t482913` | "I just came online: tell me what you know." The `id` is random for each login, so the addon can ignore its own request when it comes back. |
 
 Anything else is ignored:
@@ -426,7 +430,7 @@ Unknown profession IDs, time blocks and dungeons are kept but not shown.
 
 ### Which data wins
 
-When a `P`, `T`, `N`, `W`, `B`, `A` or `S` message arrives, `Sharing.Apply` decides. Each kind is decided on its own, by its own
+When a `P`, `T`, `N`, `W`, `B`, `A`, `S` or `D` message arrives, `Sharing.Apply` decides. Each kind is decided on its own, by its own
 time:
 
 1. **Dated more than 5 minutes ahead of the realm's clock:** turned away ("future"). Everyone's game uses
@@ -454,15 +458,15 @@ Logging in includes `/reload`, since the addon starts fresh then.
 
 | When | What | How long it waits |
 | --- | --- | --- |
-| After logging in, once the guild roster shows who you are | your own `P`, `T`, `N`, `W`, `B`, `A` and `S` (those that have a time) | 5 s |
+| After logging in, once the guild roster shows who you are | your own `P`, `T`, `N`, `W`, `B`, `A`, `S` and `D` (those that have a time) | 5 s |
 | After logging in, once the guild roster shows who you are | `R` | 6 s |
 | Your professions changed (a new profession, a skill-up) | your own `P` | 30 s, so a run of skill-ups becomes one message |
-| You changed free times or dungeons of yours (or of another of your characters) | that `T` or `N` | 30 s, so a few clicks become one message |
+| You changed free times or dungeons of yours (or of another of your characters) | that `T`, `D` or `N` | 30 s, so a few clicks become one message |
 | You changed your wishes or promises (or another of your characters') | that `W` or `B` | 30 s |
 | A wish list arrived (or you logged in), and a wish you promised is gone | your `B`, without that promise | 30 s |
 | You planned or cancelled an appointment, or answered one | that `A` or `S` | 30 s |
 | An appointment list arrived (or you logged in), and one you answered is cancelled or over | your `S`, without that answer (and your `A`, without your appointments that are over) | 30 s |
-| Someone else's `R` arrived | every record we can pass on: the `P`, `T`, `N`, `W`, `B`, `A` and `S` of every player still in the guild, where they came from the player themselves (`Sharing.AllShared`) | 2–8 s, at random |
+| Someone else's `R` arrived | every record we can pass on: the `P`, `T`, `N`, `W`, `B`, `A`, `S` and `D` of every player still in the guild, where they came from the player themselves (`Sharing.AllShared`) | 2–8 s, at random |
 | A record older than ours arrived | our newer one | 2–8 s, at random |
 | A wrong record about you arrived | your own, with a newer time | 2–8 s, at random |
 
@@ -536,7 +540,7 @@ until then, for example while you're offline.
 Older versions of the addon ignore messages they don't understand. So:
 
 - **To share something new,** add a new kind with its own letter, like `T` and `N` were added for the
-  Dungeons tab, `W` and `B` for wishes, and `A` and `S` for appointments. In `Sharing.lua`, give it a line in `KINDS`: where it's saved, its time, and how it's
+  Dungeons tab, `W` and `B` for wishes, `A` and `S` for appointments, and `D` for dates. In `Sharing.lua`, give it a line in `KINDS`: where it's saved, its time, and how it's
   written as text and read back. `Apply`, the outbox and `Comm.lua` then handle it like the others, with the
   same "newest wins" rule. Older versions will simply ignore it.
 - **Don't change what `P` or `R` mean.** Older versions would misread them. Use a new letter instead.

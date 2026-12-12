@@ -6,6 +6,10 @@
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
 
+-- The game has date() and time(); plain Lua has them as os.date and os.time.
+local date = date or os.date
+local time = time or os.time
+
 local function DefineTests(Planner, test, expect)
 
     -- A player as the addon saves them. Tests only fill in what they need.
@@ -16,6 +20,7 @@ local function DefineTests(Planner, test, expect)
             level = fields.level or 60,
             slots = fields.slots or {},
             needs = fields.needs or {},
+            days = fields.days,
         }
     end
 
@@ -146,6 +151,103 @@ local function DefineTests(Planner, test, expect)
         expect(Planner.NeedsReview(player, NOW), false)
         player.slotsTime = NOW - 45 * DAY
         expect(Planner.NeedsReview(player, NOW), true)
+    end)
+
+    ---------------------------------------------------------------------------
+    -- The next 7 days: free (or not) on a date
+    ---------------------------------------------------------------------------
+
+    -- Thursday 4 December and Friday 5 December, as NextDays gives them.
+    local THU = { key = "1204", weekday = 4, day = 4, month = 12, offset = 0 }
+    local FRI = { key = "1205", weekday = 5, day = 5, month = 12, offset = 1 }
+
+    test("NextDays: today and the days after it, with their date and weekday", function()
+        local days = Planner.NextDays(NOW, 7, date, time)
+        expect(#days, 7)
+        local today = date("*t", NOW)
+        expect({ days[1].day, days[1].month, days[1].offset }, { today.day, today.month, 0 })
+        expect(days[1].key, string.format("%02d%02d", today.month, today.day))
+        expect(days[1].weekday, (today.wday + 5) % 7 + 1)   -- Monday = 1, like the grid
+        local inAWeek = date("*t", time({ year = today.year, month = today.month, day = today.day + 6, hour = 12 }))
+        expect({ days[7].day, days[7].month, days[7].offset }, { inAWeek.day, inAWeek.month, 6 })
+    end)
+
+    test("IsFreeOn: the usual week, unless that date says otherwise", function()
+        local player = NewPlayer({ slots = { ["4:evening"] = true } })
+        expect(Planner.IsFreeOn(player, THU, "evening"), true)    -- usually free on Thursdays
+        expect(Planner.IsFreeOn(player, FRI, "evening"), false)
+        player.days = { ["1204:evening"] = false, ["1205:evening"] = true }
+        expect(Planner.IsFreeOn(player, THU, "evening"), false)   -- not this Thursday
+        expect(Planner.IsFreeOn(player, FRI, "evening"), true)    -- but this Friday
+    end)
+
+    test("ToggleDay flips a date; back to the usual week, the exception goes", function()
+        local player = NewPlayer({ slots = { ["4:evening"] = true } })
+        expect(Planner.ToggleDay(player, THU, "evening"), false)
+        expect(player.days, { ["1204:evening"] = false })
+        expect(Planner.ToggleDay(player, THU, "evening"), true)
+        expect(player.days, {})                                    -- like the usual week again
+        expect(Planner.ToggleDay(player, FRI, "late"), true)
+        expect(player.days, { ["1205:late"] = true })
+    end)
+
+    test("A date's exception counts for 8 days after it was shared, then the usual week does", function()
+        local player = NewPlayer({ days = { ["1205:evening"] = true } })
+        player.daysTime = NOW - 2 * DAY
+        expect(Planner.IsFreeOn(player, FRI, "evening", NOW), true)
+        player.daysTime = NOW - 9 * DAY   -- a year from now, 5 December mustn't still say free
+        expect(Planner.IsFreeOn(player, FRI, "evening", NOW), false)
+    end)
+
+    test("IsFreeOn with a clock: old usual weeks don't count, fresh exceptions do", function()
+        local player = NewPlayer({ slots = { ["4:evening"] = true, ["5:evening"] = true }, days = { ["1205:evening"] = true } })
+        player.slotsTime, player.daysTime = NOW - 45 * DAY, NOW - DAY
+        expect(Planner.IsFreeOn(player, THU, "evening", NOW), false)
+        expect(Planner.IsFreeOn(player, FRI, "evening", NOW), true)
+    end)
+
+    test("FreeOn lists who is free on that date, A to Z, guild members only", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Ben  = NewPlayer({ slots = { ["4:evening"] = true }, days = { ["1204:evening"] = false } }),
+            carl = NewPlayer({ days = { ["1204:evening"] = true } }),
+            Gone = NewPlayer({ slots = { ["4:evening"] = true } }),
+        }
+        players.Gone.inGuild = false
+        expect(Planner.FreeOn(players, THU, "evening"), { "Anna", "carl" })
+    end)
+
+    test("BestDays: the dates and times with the most free players first", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true }, days = { ["1205:late"] = true } }),
+            Ben  = NewPlayer({ days = { ["1205:late"] = true } }),
+        }
+        expect(Planner.BestDays(players, { THU, FRI }, BLOCKS), {
+            { day = FRI, blockID = "late", names = { "Anna", "Ben" } },
+            { day = THU, blockID = "evening", names = { "Anna" } },
+        })
+    end)
+
+    test("KeepDays drops exceptions for dates that aren't coming up any more", function()
+        local player = NewPlayer({ days = { ["1203:evening"] = true, ["1204:late"] = false } })
+        expect(Planner.KeepDays(player, { THU, FRI }), true)
+        expect(player.days, { ["1204:late"] = false })
+        expect(Planner.KeepDays(player, { THU, FRI }), false)
+    end)
+
+    test("KeepDays drops every exception when they're too old to count anyway", function()
+        local player = NewPlayer({ days = { ["1204:late"] = false } })
+        player.daysTime = NOW - 9 * DAY   -- from last year's 4 December, say
+        expect(Planner.KeepDays(player, { THU, FRI }, NOW), true)
+        expect(player.days, {})
+    end)
+
+    test("DayException: true, false, or nil for none (or too old)", function()
+        local player = NewPlayer({ days = { ["1204:late"] = false, ["1205:late"] = true } })
+        player.daysTime = NOW
+        expect({ Planner.DayException(player, THU, "late", NOW), Planner.DayException(player, FRI, "late", NOW),
+                 Planner.DayException(player, FRI, "evening", NOW) }, { false, true, nil })
+        expect(Planner.DayException(player, FRI, "late", NOW + 9 * DAY), nil)
     end)
 
     ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@
 --   B  what a player promised to bring for others' wishes     (promises, promisesTime)
 --   A  the appointments a player planned (see Appointments.lua) (appointments, appointmentsTime)
 --   S  a player's answers to appointments: tank, healer, ...   (signups, signupsTime)
+--   D  free (or not) on a date of the next 7 days (see Planner.lua) (days, daysTime)
 --
 -- How it works:
 --   * Each player's own game reads their professions (Data.lua) and shares
@@ -45,6 +46,9 @@
 --                                            "A	Anna Smith	1796000000	1796050800:d799;1796137200:tGuild outing"
 --   S <name> <time> <planner>:<start>:<answer>;...   a player's answers (T tank, H healer, D damage,
 --                                            M maybe, N no): "S	Ben Jones	1796000000	Anna Smith:1796050800:T"
+--   D <name> <time> <block>=<MMDD><+|->,...;...   free (+) or not this time (-) on a date, by time
+--                                            block A to Z, then by month and day: free on 5 December
+--                                            evening, not on the 4th: "D	Halsin Pierog	1796000000	evening=1204-,1205+"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
 
@@ -370,6 +374,58 @@ local function ReadSignups(text)
     return signups
 end
 
+-- { ["1205:evening"] = true, ["1204:evening"] = false, ["1204:late"] = true }
+--   -> "evening=1204-,1205+;late=1204+": by time block A to Z, then by date.
+local function DaysText(days)
+    local datesOf = {}
+    for key, free in pairs(days or {}) do
+        local date, blockID = key:match("^(%d%d%d%d):([%w_]+)$")
+        if date then
+            datesOf[blockID] = datesOf[blockID] or {}
+            table.insert(datesOf[blockID], date .. (free and "+" or "-"))
+        end
+    end
+    local blockIDs = {}
+    for blockID, dates in pairs(datesOf) do
+        table.sort(dates)
+        table.insert(blockIDs, blockID)
+    end
+    table.sort(blockIDs)
+    local parts = {}
+    for _, blockID in ipairs(blockIDs) do
+        table.insert(parts, blockID .. "=" .. table.concat(datesOf[blockID], ","))
+    end
+    return table.concat(parts, ";")
+end
+
+-- "evening=1204-,1205+" -> { ["1204:evening"] = false, ["1205:evening"] = true }
+local function ReadDays(text)
+    local days = {}
+    local parts = Split(text, ";")
+    if #parts > 20 then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local blockID, list = part:match("^([%w_]+)=(.+)$")
+        if not blockID then
+            return nil
+        end
+        local dates = Split(list, ",")
+        if #dates > 10 then
+            return nil
+        end
+        for _, entry in ipairs(dates) do
+            local month, day, sign = entry:match("^(%d%d)(%d%d)([%+%-])$")
+            month, day = tonumber(month), tonumber(day)
+            if not (month and month >= 1 and month <= 12 and day >= 1 and day <= 31) then
+                return nil
+            end
+            days[string.format("%02d%02d", month, day) .. ":" .. blockID] = sign == "+"
+        end
+    end
+    return days
+end
+
 -- Where each kind lives in a saved player, and how it's written.
 -- fromGame: your own game reads it, so nobody else can tell you yours.
 local KINDS = {
@@ -380,10 +436,11 @@ local KINDS = {
     B = { data = "promises",    time = "promisesTime",    Text = PromisesText,    Read = ReadPromises },
     A = { data = "appointments", time = "appointmentsTime", Text = AppointmentsText, Read = ReadAppointments },
     S = { data = "signups",     time = "signupsTime",     Text = SignupsText,     Read = ReadSignups },
+    D = { data = "days",        time = "daysTime",        Text = DaysText,        Read = ReadDays },
 }
-local KIND_ORDER = { "P", "T", "N", "W", "B", "A", "S" }
+local KIND_ORDER = { "P", "T", "N", "W", "B", "A", "S", "D" }
 
--- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B", "A", "S" }.
+-- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B", "A", "S", "D" }.
 Sharing.KIND_ORDER = KIND_ORDER
 
 ---------------------------------------------------------------------------

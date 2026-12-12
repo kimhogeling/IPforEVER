@@ -277,7 +277,44 @@ local function DefineTests(Sharing, test, expect)
     end)
 
     test("The kinds are shared in this order, the new ones last", function()
-        expect(Sharing.KIND_ORDER, { "P", "T", "N", "W", "B", "A", "S" })
+        expect(Sharing.KIND_ORDER, { "P", "T", "N", "W", "B", "A", "S", "D" })
+    end)
+
+    ---------------------------------------------------------------------------
+    -- Free (or not) on a date (D)
+    ---------------------------------------------------------------------------
+
+    test("Encode D writes a player's dates: by time block, month and day, + free, - not this time", function()
+        local player = { days = { ["1205:evening"] = true, ["1204:evening"] = false, ["1204:late"] = true },
+                         daysTime = 1796000000 }
+        expect(Sharing.Encode("D", "Halsin Pierog", player), "D\tHalsin Pierog\t1796000000\tevening=1204-,1205+;late=1204+")
+    end)
+
+    test("Shared dates read back the same", function()
+        local player = { days = { ["1205:evening"] = true, ["1231:late"] = false }, daysTime = 300 }
+        expect(Sharing.Decode(Sharing.Encode("D", "Anna", player)),
+            { kind = "D", owner = "Anna", time = 300, data = player.days })
+        expect(Sharing.Decode("D\tAnna\t300\t"), { kind = "D", owner = "Anna", time = 300, data = {} })
+    end)
+
+    test("Every time block on each of 7 days fits in one message, even with a long name", function()
+        local days = {}
+        for day = 1, 7 do
+            for _, block in ipairs({ "afternoon", "evening", "late" }) do
+                days[string.format("12%02d", day) .. ":" .. block] = day % 2 == 0
+            end
+        end
+        local player = { days = days, daysTime = 1796000000 }
+        expect(#Sharing.Encode("D", "Isabella Vonkastilien-Some Realm", player) <= 255, true)
+    end)
+
+    test("Decode turns away broken dates", function()
+        expect(Sharing.Decode("D\tAnna\t100\tevening=1205"), nil)     -- neither + nor -
+        expect(Sharing.Decode("D\tAnna\t100\tevening=1305+"), nil)    -- there is no month 13
+        expect(Sharing.Decode("D\tAnna\t100\tevening=1200+"), nil)    -- nor a day 0
+        expect(Sharing.Decode("D\tAnna\t100\tevening=125+"), nil)     -- month and day take two digits each
+        expect(Sharing.Decode("D\tAnna\t100\t=1205+"), nil)           -- no time block
+        expect(Sharing.Decode("D\tAnna\t100\tevening="), nil)         -- a time block without dates
     end)
 
     test("A record too long for one message isn't sent at all (the game would refuse it)", function()

@@ -253,6 +253,40 @@ local function RunWindowTest(locale)
         "false false")
     Look("Dungeons tab, Carl")
 
+    -- The next 7 days: the view the tab opens with. Column 2 is tomorrow.
+    local days = ns.Planner.NextDays(START, 7, os.date, os.time)
+    local function ViewButton(text)
+        return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
+    end
+    local function DateText(day)
+        return string.format("%s %d.%d.", ns.DAYS[day.weekday], day.day, day.month)
+    end
+    local function CellText(day, blockID)
+        return FakeGame.Plain(Cell(day, blockID).text._text)
+    end
+    Check("The tab opens on the next 7 days, today first, with a button for the usual week",
+        tostring(Shows(L["Today"])) .. " " .. tostring(ViewButton(L["Usual week"]) ~= nil), "true true")
+    game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your next 7 days: a click counts for that date only",
+        Shows(L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]), true)
+    game.Click(Cell(2, "late"))
+    local mine = ns.db.players["Kim Surname"]
+    Check("A click marks tomorrow 21+ free, that date only, with a time to be shared",
+        tostring(mine.days[days[2].key .. ":late"]) .. " " .. tostring(mine.daysTime) .. " " .. tostring(next(mine.slots)),
+        "true 1796000000 nil")
+    Check("... and the cell says free", CellText(2, "late"), L["free"])
+    Look("Dungeons tab, you, next 7 days")
+    game.Click(EveryoneRow())
+    Check("Everyone: tomorrow 21+ counts you", CellText(2, "late"), "1")
+    Check("... and it's the best time so far", Shows(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
+        DateText(days[2]) .. " " .. ns.BlockLabel("late"), 1)), true)
+    Look("Dungeons tab, Everyone, next 7 days")
+    game.Click(ViewButton(L["Usual week"]))
+    Check("The button switches to the usual week, Monday first, and back",
+        tostring(Shows(ns.DAYS[1])) .. " " .. tostring(Shows(L["Today"])) .. " " .. tostring(ViewButton(L["Next 7 days"]) ~= nil),
+        "true false true")
+    Check("... where tomorrow's exception doesn't count", CellText(days[2].weekday, "late"), "")
+
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your own week can be clicked", Cell(4, "evening"):IsMouseEnabled(), true)
     game.Click(Cell(4, "evening"))
@@ -266,6 +300,19 @@ local function RunWindowTest(locale)
     Check("Your dungeon list says you can click it",
         Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Kim Surname")), true)
     Look("Dungeons tab, you")
+
+    -- Back in the next 7 days, your usual Thursday shows as "usually"; a click says "not this time".
+    game.Click(ViewButton(L["Next 7 days"]))
+    local thursday = 1
+    while days[thursday].weekday ~= 4 do thursday = thursday + 1 end
+    Check("The next 7 days show your usual Thursday evening as usually", CellText(thursday, "evening"), L["usually"])
+    game.Click(Cell(thursday, "evening"))
+    Check("A click: not this Thursday", tostring(mine.days[days[thursday].key .. ":evening"]) .. " " .. CellText(thursday, "evening"),
+        "false " .. L["not"])
+    Look("Dungeons tab, you, not this Thursday")
+    game.Click(Cell(thursday, "evening"))
+    Check("Another click: back to the usual week, the exception is gone", mine.days[days[thursday].key .. ":evening"], nil)
+    game.Click(ViewButton(L["Usual week"]))
 
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "T\tAnna\t1796000000\tevening=4", "GUILD", "Anna")
     game.Click(game.PlayerRow("Anna"))
@@ -519,6 +566,17 @@ local function RunWindowTest(locale)
     Check("\"Plan this time\" opens your Appointments page, set to the next Thursday 18:00",
         game.selectedTab .. " " .. tostring(ns.UI.selectedName) .. " " .. tostring(Shows("18:00")), "4 Kim Surname true")
     Look("Appointments tab, planning from the week")
+
+    -- From the next 7 days: tomorrow 21+, the date itself.
+    game.Click(game.Tab(1))
+    game.Click(EveryoneRow())
+    game.Click(ViewButton(L["Next 7 days"]))
+    game.Click(Cell(2, "late"))
+    game.Click(ButtonWithText(L["Plan this time"]))
+    Check("\"Plan this time\" in the next 7 days plans that date: tomorrow 21:00",
+        tostring(Shows(L["Tomorrow"])) .. " " .. tostring(Shows("21:00")), "true true")
+    game.Click(game.Tab(1))
+    game.Click(ViewButton(L["Usual week"]))
 
     -- Ten minutes before Anna's run, the reminder.
     clock = deadmines - 10 * 60

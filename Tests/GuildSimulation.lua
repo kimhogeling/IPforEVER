@@ -212,16 +212,27 @@ local function Needs(game, owner, id)
     return player ~= nil and player.needs[id] == true
 end
 
--- In a game's window: opens the Dungeons tab and picks a player on the left.
-local function ShowDungeons(game, name)
+-- The visible button with that text, or nil.
+local function Button(game, text)
+    return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
+end
+
+-- In a game's window: opens the Dungeons tab, in the usual week (or with
+-- nextDays, the next 7 days), and picks a player on the left.
+local function ShowDungeons(game, name, nextDays)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
     game.Click(game.Tab(1))
+    local switch = Button(game, nextDays and "Next 7 days" or "Usual week")
+    if switch then
+        game.Click(switch)
+    end
     game.Click(game.PlayerRow(name))
 end
 
--- Clicks a time in the week (free <-> not free), or a dungeon (needed <-> not).
+-- Clicks a time in the days (free <-> not free), or a dungeon (needed <-> not).
+-- "day" is the column: Monday = 1 in the usual week, today = 1 in the next 7 days.
 local function ClickTime(game, day, blockID)
     game.Click(game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end))
 end
@@ -592,6 +603,16 @@ ShowAppointments(halsin, nil)
 halsin.Click(AppointmentRow(halsin, "Anna Smith", scarlet).answerButtons.H)
 Run(40)
 Check("Anna's game knows Halsin comes as healer", Answered(anna, "Halsin Pierog", "Anna Smith", scarlet), "H")
+
+print("Evening 9: Halsin is free tomorrow late, that date only")
+ShowDungeons(halsin, "Halsin Pierog", true)
+ClickTime(halsin, 2, "late")
+local tomorrow = anna.ns.Planner.NextDays(SERVER_START + math.floor(now), 7, os.date, os.time)[2]
+Run(40)
+Check("Anna's game knows Halsin is free tomorrow late",
+    tostring(anna.ns.db.players["Halsin Pierog"].days[tomorrow.key .. ":late"]), "true")
+Check("... and counts him free then", table.concat(anna.ns.Planner.FreeOn(anna.ns.db.players, tomorrow, "late"), ","),
+    "Halsin Pierog")
 
 print("Then Halsin plays his alt Sacredo, who is in another guild")
 LogOut(halsin)

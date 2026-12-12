@@ -123,6 +123,127 @@ function Planner.BestSlots(players, numDays, blocks, now)
 end
 
 ---------------------------------------------------------------------------
+-- The next 7 days: free (or not) on a date
+-- The usual week says when someone can mostly play. On top of it, a player
+-- can say for one date: "free tonight", or "not this Thursday". Saved as
+--   days = { ["1205:evening"] = true, ["1204:evening"] = false },  daysTime = 1796000000
+-- by month and day ("1205" is 5 December) and time block. Without the year:
+-- only the next 7 days count, and a record older than DAYS_VALID counts for
+-- nothing, so 5 December of next year never mixes up with this one.
+-- Dates are in your computer's time: date and time are the game's date()
+-- and time(), passed in so this file stays free of game functions.
+---------------------------------------------------------------------------
+
+Planner.DAYS_VALID = 8 * 24 * 60 * 60   -- a day's exception is for the next 7 days at most
+
+-- Today and the "count - 1" days after it:
+--   { { key = "1204", weekday = 4, day = 4, month = 12, offset = 0 }, ... }
+-- weekday: Monday = 1, like the grid; offset: days from today.
+function Planner.NextDays(now, count, date, time)
+    local today = date("*t", now)
+    local days = {}
+    for offset = 0, count - 1 do
+        -- Noon: always on that date, whatever the clocks do. time() turns
+        -- day 33 into the right day of the next month by itself.
+        local noon = time({ year = today.year, month = today.month, day = today.day + offset, hour = 12 })
+        local that = date("*t", noon)
+        table.insert(days, { key = string.format("%02d%02d", that.month, that.day), weekday = (that.wday + 5) % 7 + 1,
+                             day = that.day, month = that.month, offset = offset })
+    end
+    return days
+end
+
+-- The player's exception for that date and time block: true (free), false
+-- (not this time), or nil (none: the usual week counts). With "now", a
+-- record older than DAYS_VALID has none.
+function Planner.DayException(player, day, blockID, now)
+    if not player.days or (now and player.daysTime and now - player.daysTime > Planner.DAYS_VALID) then
+        return nil
+    end
+    return player.days[day.key .. ":" .. blockID]
+end
+
+-- Is the player free on that date (from NextDays) at that time? Their
+-- exception for the date if there is one, else their usual week. With
+-- "now", an old usual week doesn't count (see IsOld).
+function Planner.IsFreeOn(player, day, blockID, now)
+    local exception = Planner.DayException(player, day, blockID, now)
+    if exception ~= nil then
+        return exception
+    end
+    return Planner.IsFree(player, day.weekday, blockID) and not Planner.IsOld(player.slotsTime, now)
+end
+
+-- Free <-> not free, on that date only. When that's what the usual week says
+-- anyway, the exception goes. Returns the new state.
+function Planner.ToggleDay(player, day, blockID)
+    player.days = player.days or {}
+    local free = not Planner.IsFreeOn(player, day, blockID)
+    if free == Planner.IsFree(player, day.weekday, blockID) then
+        player.days[day.key .. ":" .. blockID] = nil
+    else
+        player.days[day.key .. ":" .. blockID] = free
+    end
+    return free
+end
+
+-- Drops the player's exceptions for dates that aren't among "days" (the
+-- next 7 days) any more; with "now", all of them when they're too old to
+-- count (see DayException). Returns true if any were dropped.
+function Planner.KeepDays(player, days, now)
+    if now and player.daysTime and now - player.daysTime > Planner.DAYS_VALID and next(player.days or {}) then
+        player.days = {}
+        return true
+    end
+    local coming = {}
+    for _, day in ipairs(days) do
+        coming[day.key] = true
+    end
+    local dropped = false
+    for key in pairs(player.days or {}) do
+        if not coming[key:match("^(%d+):")] then
+            player.days[key] = nil   -- clearing fields while walking them is fine in Lua
+            dropped = true
+        end
+    end
+    return dropped
+end
+
+-- The names of everyone in the guild who is free on that date at that time, A to Z.
+function Planner.FreeOn(players, day, blockID, now)
+    local names = {}
+    for name, player in pairs(players) do
+        if Planner.InGuild(player) and Planner.IsFreeOn(player, day, blockID, now) then
+            table.insert(names, name)
+        end
+    end
+    return SortNames(names)
+end
+
+-- Like BestSlots, for dates: { { day = <from NextDays>, blockID = "late", names = { ... } }, ... },
+-- the most free players first, then by date and time of day.
+function Planner.BestDays(players, days, blocks, now)
+    local slots, order = {}, {}
+    for _, day in ipairs(days) do
+        for _, block in ipairs(blocks) do
+            local names = Planner.FreeOn(players, day, block.id, now)
+            if #names > 0 then
+                local slot = { day = day, blockID = block.id, names = names }
+                table.insert(slots, slot)
+                order[slot] = #slots
+            end
+        end
+    end
+    table.sort(slots, function(a, b)
+        if #a.names ~= #b.names then
+            return #a.names > #b.names
+        end
+        return order[a] < order[b]
+    end)
+    return slots
+end
+
+---------------------------------------------------------------------------
 -- Dungeons players still need
 ---------------------------------------------------------------------------
 

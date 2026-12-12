@@ -1,7 +1,13 @@
 -- DungeonsTab.lua
--- The Dungeons tab: the week at the top, the dungeons below.
+-- The Dungeons tab: the days at the top, the dungeons below.
 --
--- For you (and your other characters): click the times you can usually play,
+-- The days come in two views. "Next 7 days" (the one it opens with): today
+-- and the six days after it, with their dates. "Usual week": Monday to Sunday,
+-- when you can mostly play. A click in the next 7 days counts for that date
+-- only ("free tonight", "not this Thursday", Planner.ToggleDay); everything
+-- else there comes from the usual week.
+--
+-- For you (and your other characters): click the times you can play,
 -- and tick the dungeons you still need. They're shared with the guild
 -- (Comm.lua). Everyone else's come from their own IPforEVER: you can look at
 -- them (their week, and only the dungeons they still need), not change them.
@@ -30,28 +36,72 @@ local NO_DUNGEONS_TEXT = L["The Group Finder hasn't listed any dungeons yet. Clo
 
 local page = UI.CreatePage(L["Dungeons"])
 
--- In the Everyone view, a clicked time: { day = 4, blockID = "evening" }.
+-- In the Everyone view, a clicked time: { day = 4, blockID = "evening" }
+-- (day: the column, Monday = 1 in the usual week, today = 1 in the next 7 days).
 local selectedSlot = nil
+
+-- Which view: false for the next 7 days, true for the usual week.
+local showWeek = false
+
+-- The next 7 days, as Planner.NextDays gives them. Worked out again at every
+-- redraw, so after midnight "today" moves on.
+local function NextDays()
+    return Planner.NextDays(GetServerTime(), #ns.DAYS, date, time)
+end
 
 -- Clicking another player lets go of the picked time.
 function page:OnSelectPlayer()
     selectedSlot = nil
 end
 
--- "Thu 18-21".
+-- A date from NextDays: "Thu 18.12.", or "Thu 18." when short (the column heads).
+local function DateText(day, short)
+    if short then
+        return string.format("%s %d.", ns.DAYS[day.weekday], day.day)
+    end
+    return string.format("%s %d.%d.", ns.DAYS[day.weekday], day.day, day.month)
+end
+
+-- "Thu 18-21" in the usual week, "Thu 18.12. 18-21" in the next 7 days.
+-- "day" is the column.
 local function SlotText(day, blockID)
-    return ns.DAYS[day] .. " " .. ns.BlockLabel(blockID)
+    if showWeek then
+        return ns.DAYS[day] .. " " .. ns.BlockLabel(blockID)
+    end
+    return DateText(NextDays()[day]) .. " " .. ns.BlockLabel(blockID)
+end
+
+-- Who in the guild is free then (column "day"), in the view that's open.
+local function FreeThen(day, blockID)
+    if showWeek then
+        return Planner.FreePlayers(ns.db.players, day, blockID, GetServerTime())
+    end
+    return Planner.FreeOn(ns.db.players, NextDays()[day], blockID, GetServerTime())
 end
 
 ---------------------------------------------------------------------------
 -- Top: the week
 ---------------------------------------------------------------------------
 
-for day, dayName in ipairs(ns.DAYS) do
+-- The column heads: "Mon" ... "Sun", or "Today", "Fri 13." ... (filled in by RefreshGrid).
+local dayLabels = {}
+for day = 1, #ns.DAYS do
     local text = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     text:SetPoint("TOP", page, "TOPLEFT", RIGHT_X + LABEL_W + (day - 1) * (CELL_W + GAP) + CELL_W / 2, GRID_TOP)
-    text:SetText(dayName)
+    dayLabels[day] = text
 end
+
+-- Top right, in the header's line: switches between the two views. It names
+-- the view you get with a click.
+local VIEW_W = 120
+local viewButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+viewButton:SetSize(VIEW_W, 22)
+viewButton:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT_X + RIGHT_W, -28)
+viewButton:SetScript("OnClick", function()
+    showWeek = not showWeek
+    selectedSlot = nil   -- the columns mean other days now
+    ns.RefreshWindow()
+end)
 
 -- The color of a cell in the Everyone view. 5 players make a dungeon group.
 local function CountColor(count)
@@ -77,8 +127,17 @@ local function OnCellClick(cell)
         if not ShowsYours() then
             return   -- someone else's week: only they can change it
         end
-        Planner.ToggleSlot(ns.db.players[UI.selectedName], cell.day, cell.blockID)
-        ns.Entered(UI.selectedName, "T")   -- shared with the guild (Comm.lua)
+        local player = ns.db.players[UI.selectedName]
+        if showWeek then
+            Planner.ToggleSlot(player, cell.day, cell.blockID)
+            ns.Entered(UI.selectedName, "T")   -- shared with the guild (Comm.lua)
+        else
+            -- That date only. First away with dates that are over: the message stays short.
+            local days = NextDays()
+            Planner.KeepDays(player, days, GetServerTime())
+            Planner.ToggleDay(player, days[cell.day], cell.blockID)
+            ns.Entered(UI.selectedName, "D")
+        end
     elseif selectedSlot and selectedSlot.day == cell.day and selectedSlot.blockID == cell.blockID then
         selectedSlot = nil
     else
@@ -92,7 +151,7 @@ local function ShowCellTooltip(cell)
     if UI.selectedName then
         return
     end
-    local names = Planner.FreePlayers(ns.db.players, cell.day, cell.blockID, GetServerTime())
+    local names = FreeThen(cell.day, cell.blockID)
     GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
     GameTooltip:SetText(SlotText(cell.day, cell.blockID))
     if #names == 0 then
@@ -202,7 +261,19 @@ planButton:SetScript("OnClick", function()
             hour = block.hour
         end
     end
-    local start = ns.Appointments.NextStart(GetServerTime(), selectedSlot.day, hour, date, time)
+    local now = GetServerTime()
+    local start
+    if showWeek then
+        start = ns.Appointments.NextStart(now, selectedSlot.day, hour, date, time)
+    else
+        start = ns.Appointments.At(now, NextDays()[selectedSlot.day].offset, hour, 0, date, time)
+        if start <= now then
+            -- Today, and that time has begun: the next half hour instead.
+            local clock = date("*t", now)
+            local minutes = math.floor((clock.hour * 60 + clock.min) / 30 + 1) * 30
+            start = ns.Appointments.At(now, 0, math.floor(minutes / 60), minutes % 60, date, time)
+        end
+    end
     ns.StartPlanning(start, topDungeonID)
 end)
 
@@ -279,14 +350,47 @@ end
 -- Filling it in
 ---------------------------------------------------------------------------
 
+-- A player's cell in the next 7 days: their exception for that date if
+-- there is one, else their usual week, lighter.
+local function ShowDayCell(cell, player, day, now)
+    local exception = Planner.DayException(player, day, cell.blockID, now)
+    if exception == true then
+        cell.fill:SetColorTexture(0.1, 0.6, 0.1, 0.9)
+        cell.text:SetText(L["free"])
+    elseif exception == false then
+        cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+        cell.text:SetText("|cff999999" .. L["not"] .. "|r")
+    elseif Planner.IsFree(player, day.weekday, cell.blockID) then
+        cell.fill:SetColorTexture(0.1, 0.3, 0.1, 0.9)
+        cell.text:SetText("|cffb0d0b0" .. L["usually"] .. "|r")
+    else
+        cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+        cell.text:SetText("")
+    end
+end
+
 local function RefreshGrid()
+    local now = GetServerTime()
+    local days = NextDays()
+    viewButton:SetText(showWeek and L["Next 7 days"] or L["Usual week"])
+    for column, label in ipairs(dayLabels) do
+        if showWeek then
+            label:SetText(ns.DAYS[column])
+        elseif column == 1 then
+            label:SetText(L["Today"])
+        else
+            label:SetText(DateText(days[column], true))
+        end
+    end
     -- Someone else's week doesn't take the mouse: no highlight, nothing to click.
     local clickable = UI.selectedName == nil or ShowsYours()
     for _, cell in ipairs(cells) do
         cell:EnableMouse(clickable)
         if UI.selectedName then
             local player = ns.db.players[UI.selectedName]
-            if Planner.IsFree(player, cell.day, cell.blockID) then
+            if not showWeek then
+                ShowDayCell(cell, player, days[cell.day], now)
+            elseif Planner.IsFree(player, cell.day, cell.blockID) then
                 cell.fill:SetColorTexture(0.1, 0.6, 0.1, 0.9)
                 cell.text:SetText(L["free"])
             else
@@ -295,7 +399,7 @@ local function RefreshGrid()
             end
             cell.border:Hide()
         else
-            local count = #Planner.FreePlayers(ns.db.players, cell.day, cell.blockID, GetServerTime())
+            local count = #FreeThen(cell.day, cell.blockID)
             local r, g, b = CountColor(count)
             cell.fill:SetColorTexture(r, g, b, 0.9)
             cell.text:SetText(count > 0 and tostring(count) or "")
@@ -314,9 +418,12 @@ local function PlayerInfoText(name)
         if Planner.NeedsReview(player, now) then
             return L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]
         end
+        if not showWeek then
+            return L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]
+        end
         return L["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."]
     end
-    local shared = math.max(player.slotsTime or 0, player.needsTime or 0)
+    local shared = math.max(player.slotsTime or 0, player.needsTime or 0, player.daysTime or 0)
     if shared > 0 then
         -- Shared by their own addon: how long ago they last changed it.
         local age = Sharing.AgeText(now - shared, L)
@@ -340,17 +447,23 @@ local function RefreshInfo()
         info:SetText(PlayerInfoText(UI.selectedName))
     elseif selectedSlot then
         local when = SlotText(selectedSlot.day, selectedSlot.blockID)
-        local names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID, now)
+        local names = FreeThen(selectedSlot.day, selectedSlot.blockID)
         if #names == 0 then
             info:SetText(string.format(L["%s: nobody is free."], when))
         else
             info:SetText(string.format(L["%s, %d free: %s"], when, #names, UI.NamesText(names)))
         end
     else
-        local best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS, now)[1]
+        local best, bestWhen
+        if showWeek then
+            best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS, now)[1]
+            bestWhen = best and SlotText(best.day, best.blockID)
+        else
+            best = Planner.BestDays(ns.db.players, NextDays(), ns.BLOCKS, now)[1]
+            bestWhen = best and DateText(best.day) .. " " .. ns.BlockLabel(best.blockID)
+        end
         if best then
-            info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
-                SlotText(best.day, best.blockID), #best.names))
+            info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."], bestWhen, #best.names))
         elseif Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1] then
             -- There are times, but all of them are old.
             info:SetText(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."])
@@ -426,7 +539,7 @@ local function RefreshDungeons()
         -- With a time picked, only the players free then count.
         local names
         if selectedSlot then
-            names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID, GetServerTime())
+            names = FreeThen(selectedSlot.day, selectedSlot.blockID)
             dungeonTitle:SetText(string.format(L["What the players free on %s still need"],
                 SlotText(selectedSlot.day, selectedSlot.blockID)))
         else
