@@ -11,14 +11,14 @@ ns.locale = GetLocale()
 ns.L = ns.Locale.New(ns.Locale.TRANSLATIONS[ns.locale])
 local L = ns.L
 
--- The weekly grid: days across, time blocks down.
--- Change the labels to suit your guild. Keep the ids: they are what gets saved.
+-- The grid: days across, time blocks down. We meet in the evening, from 20:00,
+-- so there's one block. Keep the ids: they are what gets saved and shared.
+-- Entries in blocks that are gone (there were "afternoon" and "late" until
+-- 0.8) are dropped at login (ns.TidyTimes).
 ns.DAYS = { L["Mon"], L["Tue"], L["Wed"], L["Thu"], L["Fri"], L["Sat"], L["Sun"] }
 -- hour: when the block starts, for an appointment planned from the grid (TimesTab.lua).
 ns.BLOCKS = {
-    { id = "afternoon", label = "14-18", hour = 14 },
-    { id = "evening",   label = "18-21", hour = 18 },
-    { id = "late",      label = "21-24", hour = 21 },
+    { id = "evening", label = L["from 20:00"], hour = 20 },
 }
 
 -- The label of a time block, by its id.
@@ -104,11 +104,12 @@ function ns.InitData()
     -- The saved file is the same for all characters of your account, so this
     -- fills up as you play them. See ns.IsYours.
     IPforEVERDB.yourCharacters = IPforEVERDB.yourCharacters or {}
-    -- The window remembers its tab by number. The tabs changed places (Times &
-    -- Appointments came first, Professions last): start on the first one once.
-    if IPforEVERDB.tabOrder ~= 2 then
+    -- The window remembers its tab by number. When the tabs change places
+    -- (0.8: Times & Appointments first, the Dungeons tab gone), start on the
+    -- first one once.
+    if IPforEVERDB.tabOrder ~= 3 then
         IPforEVERDB.tab = nil
-        IPforEVERDB.tabOrder = 2
+        IPforEVERDB.tabOrder = 3
     end
     ns.db = IPforEVERDB
 end

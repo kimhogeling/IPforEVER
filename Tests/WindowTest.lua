@@ -164,7 +164,7 @@ local function RunWindowTest(locale)
     game.Fire("PLAYER_LOGIN")
     game.Fire("GUILD_ROSTER_UPDATE")
     local L = ns.L
-    local TIMES, DUNGEONS, WISHES, PROFESSIONS = 1, 2, 3, 4   -- the tabs, in their order
+    local TIMES, WISHES, PROFESSIONS = 1, 2, 3   -- the tabs, in their order
 
     ns.ToggleWindow()
     Check("The window opens on the Times & Appointments tab", game.selectedTab, TIMES)
@@ -238,26 +238,23 @@ local function RunWindowTest(locale)
 
     game.Click(game.Tab(TIMES))
     game.Click(game.PlayerRow("Carl"))
-    Check("Carl hasn't shared times: his page says each player enters their own",
-        Shows(string.format(L["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
-    Check("... his days can't be clicked", Cell(1, "afternoon"):IsMouseEnabled(), false)
-    game.Click(Cell(1, "afternoon"))
-    Check("... so clicking them changes nothing", tostring(next(ns.db.players.Carl.slots)) .. " " .. tostring(ns.db.players.Carl.days), "nil nil")
-    -- A click that gets through anyway (straight to the handler, past the mouse) does nothing either.
-    Cell(1, "afternoon")._scripts.OnClick(Cell(1, "afternoon"), "LeftButton")
-    Check("... not even a click that gets past the mouse", tostring(next(ns.db.players.Carl.slots)) .. " " .. tostring(ns.db.players.Carl.days), "nil nil")
-    Look("Times tab, Carl")
     local function DungeonRow(id)
         return game.Find(function(o) return rawget(o, "dungeonID") == id and o:IsVisible() end)
     end
-    game.Click(game.Tab(DUNGEONS))
-    Check("His dungeons: he shared none, so no list, and his page says why",
+    Check("Carl hasn't shared times: his page says each player enters their own",
+        Shows(string.format(L["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."], "Carl")), true)
+    Check("... nor dungeons: no list, and the page says why",
         tostring(Shows(string.format(L["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."], "Carl")))
         .. " " .. tostring(DungeonRow(799) ~= nil), "true false")
-    Look("Dungeons tab, Carl")
-    game.Click(game.Tab(TIMES))
+    Check("... his evenings can't be clicked", Cell(1, "evening"):IsMouseEnabled(), false)
+    game.Click(Cell(1, "evening"))
+    Check("... so clicking them changes nothing", tostring(next(ns.db.players.Carl.slots)) .. " " .. tostring(ns.db.players.Carl.days), "nil nil")
+    -- A click that gets through anyway (straight to the handler, past the mouse) does nothing either.
+    Cell(1, "evening")._scripts.OnClick(Cell(1, "evening"), "LeftButton")
+    Check("... not even a click that gets past the mouse", tostring(next(ns.db.players.Carl.slots)) .. " " .. tostring(ns.db.players.Carl.days), "nil nil")
+    Look("Times tab, Carl")
 
-    -- The next 7 days: the view the tab opens with. Column 2 is tomorrow.
+    -- The next 7 days: the view the tab opens with. Column 2 is tomorrow. One row: the evening.
     local days = ns.Planner.NextDays(START, 7, os.date, os.time)
     local function ViewButton(text)
         return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
@@ -265,38 +262,48 @@ local function RunWindowTest(locale)
     local function DateText(day)
         return string.format("%s %d.%d.", ns.DAYS[day.weekday], day.day, day.month)
     end
-    local function CellText(day, blockID)
-        return FakeGame.Plain(Cell(day, blockID).text._text)
+    local function CellText(day)
+        return FakeGame.Plain(Cell(day, "evening").text._text)
     end
-    Check("The tab opens on the next 7 days, today first, with a button for the usual week",
-        tostring(Shows(L["Today"])) .. " " .. tostring(ViewButton(L["Usual week"]) ~= nil), "true true")
+    Check("The tab opens on the next 7 days, today first, evenings from 20:00, with a button for the usual week",
+        tostring(Shows(L["Today"])) .. " " .. tostring(Shows(L["from 20:00"])) .. " " .. tostring(ViewButton(L["Usual week"]) ~= nil)
+        .. " " .. tostring(Cell(1, "afternoon") ~= nil), "true true true false")
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your next 7 days: a click counts for that date only",
         Shows(L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]), true)
-    game.Click(Cell(2, "late"))
+    game.Click(Cell(2, "evening"))
     local mine = ns.db.players["Kim Surname"]
-    Check("A click marks tomorrow 21+ free, that date only, with a time to be shared",
-        tostring(mine.days[days[2].key .. ":late"]) .. " " .. tostring(mine.daysTime) .. " " .. tostring(next(mine.slots)),
+    Check("A click marks tomorrow evening free, that date only, with a time to be shared",
+        tostring(mine.days[days[2].key .. ":evening"]) .. " " .. tostring(mine.daysTime) .. " " .. tostring(next(mine.slots)),
         "true 1796000000 nil")
-    Check("... and the cell says free", CellText(2, "late"), L["free"])
+    Check("... and the cell says free", CellText(2), L["free"])
+
+    -- Below your evenings: what you want to do. The dungeons at your level (60), to tick.
+    Check("Your page lists the dungeons at your level, to tick",
+        tostring(Shows(string.format(L["What %s wants to do (click to tick)"], "Kim Surname"))) .. " "
+        .. tostring(DungeonRow(816) ~= nil) .. " " .. tostring(DungeonRow(799) ~= nil), "true true false")
+    game.Click(DungeonRow(816))
+    Check("A click ticks Stratholme, shared too", tostring(mine.needs[816]) .. " " .. tostring(mine.needsTime), "true 1796000000")
     Look("Times tab, you, next 7 days")
+
     game.Click(EveryoneRow())
-    Check("Everyone: tomorrow 21+ counts you", CellText(2, "late"), "1")
-    Check("... and it's the best time so far", Shows(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
-        DateText(days[2]) .. " " .. ns.BlockLabel("late"), 1)), true)
+    Check("Everyone: tomorrow evening counts you", CellText(2), "1")
+    Check("... and it's the best evening so far, with what you want to do",
+        Shows(string.format(L["Best evening so far: %s, %d free; %d of them want %s. Click an evening to plan it."],
+            DateText(days[2]) .. " " .. L["from 20:00"], 1, 1, "Stratholme")), true)
     Look("Times tab, Everyone, next 7 days")
     game.Click(ViewButton(L["Usual week"]))
     Check("The button switches to the usual week, Monday first, and back",
         tostring(Shows(ns.DAYS[1])) .. " " .. tostring(Shows(L["Today"])) .. " " .. tostring(ViewButton(L["Next 7 days"]) ~= nil),
         "true false true")
-    Check("... where tomorrow's exception doesn't count", CellText(days[2].weekday, "late"), "")
+    Check("... where tomorrow's exception doesn't count", CellText(days[2].weekday), "")
 
     game.Click(game.PlayerRow("Kim Surname"))
     Check("Your own week can be clicked", Cell(4, "evening"):IsMouseEnabled(), true)
     game.Click(Cell(4, "evening"))
     Check("Your own week says the guild sees it",
         Shows(L["Click the times you can usually play. Guild members with IPforEVER see them."]), true)
-    Check("A click marks your Thursday 18-21 free", Shows(L["free"]), true)
+    Check("A click marks your Thursday evening free", Shows(L["free"]), true)
     Check("What you enter for yourself gets a time, to be shared", mine.slotsTime, 1796000000)
     Look("Times tab, you")
 
@@ -304,74 +311,53 @@ local function RunWindowTest(locale)
     game.Click(ViewButton(L["Next 7 days"]))
     local thursday = 1
     while days[thursday].weekday ~= 4 do thursday = thursday + 1 end
-    Check("The next 7 days show your usual Thursday evening as usually", CellText(thursday, "evening"), L["usually"])
+    Check("The next 7 days show your usual Thursday evening as usually", CellText(thursday), L["usually"])
     game.Click(Cell(thursday, "evening"))
-    Check("A click: not this Thursday", tostring(mine.days[days[thursday].key .. ":evening"]) .. " " .. CellText(thursday, "evening"),
+    Check("A click: not this Thursday", tostring(mine.days[days[thursday].key .. ":evening"]) .. " " .. CellText(thursday),
         "false " .. L["not"])
     Look("Times tab, you, not this Thursday")
     game.Click(Cell(thursday, "evening"))
     Check("Another click: back to the usual week, the exception is gone", mine.days[days[thursday].key .. ":evening"], nil)
     game.Click(ViewButton(L["Usual week"]))
 
-    game.Click(game.Tab(DUNGEONS))
-    Check("Your dungeons say how to tick them",
-        Shows(L["Tick the dungeons you still need. Guild members with IPforEVER see them."]), true)
-    game.Click(DungeonRow(799))
-    Check("A click ticks a dungeon you still need, shared too",
-        tostring(mine.needs[799]) .. " " .. tostring(mine.needsTime), "true 1796000000")
-    Check("Your dungeon list says you can click it",
-        Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Kim Surname")), true)
-    game.Click(DungeonRow(816))   -- and Stratholme, which fits your level
-    Look("Dungeons tab, you")
-
-    game.Click(game.Tab(TIMES))
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "T\tAnna\t1796000000\tevening=4", "GUILD", "Anna")
     game.Click(game.PlayerRow("Anna"))
     Check("Anna's shared week says where it came from",
         Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Anna", L["just now"])), true)
     Check("... and her Thursday evening is free", ns.db.players.Anna.slots["4:evening"], true)
-    Look("Times tab, Anna (shared her week)")
-    game.Click(game.Tab(DUNGEONS))
     Check("She shared no dungeons: her page says so",
         Shows(string.format(L["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."], "Anna")), true)
+    Look("Times tab, Anna (shared her week)")
 
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "N\tAnna\t1796000000\t799", "GUILD", "Anna")
     Check("Then her dungeons arrive: the list has her name in its title, and no \"click to tick\"",
-        tostring(Shows(string.format(L["Dungeons %s still needs"], "Anna")))
-        .. " " .. tostring(Shows(string.format(L["Dungeons %s still needs (click to tick)"], "Anna"))), "true false")
-    Check("... and where they came from", Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Anna", L["just now"])), true)
-    Check("... and only the dungeons she still needs",
+        tostring(Shows(string.format(L["What %s wants to do"], "Anna")))
+        .. " " .. tostring(Shows(string.format(L["What %s wants to do (click to tick)"], "Anna"))), "true false")
+    Check("... only the dungeons she ticked",
         tostring(Shows(T.Deadmines)) .. " " .. tostring(Shows("Stratholme")), "true false")
     Check("... ticked, without a box", tostring(DungeonRow(799).check:IsShown()) .. " " .. tostring(DungeonRow(799).box:IsShown()),
         "true false")
     Check("... and they can't be clicked", DungeonRow(799):IsMouseEnabled(), false)
     DungeonRow(799)._scripts.OnClick(DungeonRow(799), "LeftButton")
     Check("... not even past the mouse", ns.db.players.Anna.needs[799], true)
-    Look("Dungeons tab, Anna (shared by her)")
+    Look("Times tab, Anna (shared by her)")
 
+    -- Picking an evening on Everyone: who is free then, what they want to do, and a form to plan it.
     game.Click(EveryoneRow())
-    Check("Everyone: what everyone still needs", Shows(L["What everyone still needs"]), true)
-    Look("Dungeons tab, Everyone")
-
-    -- Picking a time on Everyone: who is free then, a form to plan it, and the Dungeons tab counts only them.
-    game.Click(game.Tab(TIMES))
     Check("Everyone's week can be clicked again", Cell(4, "evening"):IsMouseEnabled(), true)
     game.Click(Cell(4, "evening"))
-    local nextThursday = ns.Appointments.NextStart(START, 4, 18, os.date, os.time)
+    local nextThursday = ns.Appointments.NextStart(START, 4, 20, os.date, os.time)
     local when = ns.WhenText(nextThursday)
-    Check("Everyone: picking a time says who is free then",
+    Check("Everyone: picking an evening says who is free then",
         Shows(string.format(L["%s, %d free: %s"], when, 2, "Anna, Kim Surname")), true)
-    Check("... frames it in gold, and opens the form, with the dungeon they need most (at their level)",
-        tostring(Cell(4, "evening").border:IsShown()) .. " " .. tostring(Shows(L["When:"])) .. " " .. tostring(Shows("Stratholme")),
+    Check("... and what they want to do together, at their level (Anna is too high for the Deadmines)",
+        Shows(string.format(L["They want to do: %s"], "Stratholme (1)")), true)
+    Check("... frames it in gold, and opens the form at 20:00, with that dungeon",
+        tostring(Cell(4, "evening").border:IsShown()) .. " " .. tostring(Shows("20:00")) .. " " .. tostring(Shows(L["When:"])),
         "true true true")
-    Look("Times tab, Everyone, Thursday 18-21 picked")
-    game.Click(game.Tab(DUNGEONS))
-    Check("The Dungeons tab counts only the players free then",
-        Shows(string.format(L["What the players free on %s still need"], when)), true)
-    Look("Dungeons tab, Everyone, Thursday 18-21 picked")
-    game.Click(game.Tab(TIMES))
+    Look("Times tab, Everyone, Thursday evening picked")
     game.Click(Cell(4, "evening"))
-    Check("Clicking the time again closes the form", tostring(Shows(L["When:"])) .. " " .. tostring(ns.PickedTime()), "false nil")
+    Check("Clicking the evening again closes the form", Shows(L["When:"]), false)
 
     game.Click(game.PlayerRow("Carl"))
     table.remove(roster, 5)          -- Carl leaves the guild while he's selected
@@ -386,7 +372,7 @@ local function RunWindowTest(locale)
     -- The wishlist.
     local item = T.items
     game.Click(game.Tab(WISHES))
-    Check("The Wishes tab opens", game.selectedTab, 3)
+    Check("The Wishes tab opens", game.selectedTab, WISHES)
     Check("Nobody wishes for anything yet", Shows(L["Nobody wishes for anything yet."]), true)
     Check("No box to make a wish in the Everyone view", game.env.IPforEVERWishItem:IsVisible(), false)
     Look("Wishes tab, Everyone, empty")
@@ -520,24 +506,22 @@ local function RunWindowTest(locale)
     game.Click(game.Tab(TIMES))
     game.Click(EveryoneRow())
     Check("Nothing planned yet: it says how to plan",
-        Shows(L["Nothing planned yet. Click a time above to plan a dungeon run or a meetup."]), true)
+        Shows(L["Nothing planned yet. Click an evening above to plan a dungeon run or a meetup."]), true)
     Look("Times tab, Everyone, nothing planned")
     local titleBox = game.env.IPforEVERAppointmentTitle
-    Check("No form to plan until you click a time", titleBox:IsVisible(), false)
-    game.Click(game.PlayerRow("Kim Surname"))
-    Check("Your page has no form either: it says where to plan",
-        tostring(titleBox:IsVisible()) .. " " .. tostring(Shows(L["Nothing planned. To plan something, click Everyone on the left, then a time."])),
-        "false true")
-    Look("Times tab, you, nothing planned")
+    Check("No form to plan until you click an evening", titleBox:IsVisible(), false)
 
-    game.Click(EveryoneRow())
     game.Click(ViewButton(L["Next 7 days"]))
     game.Click(Cell(2, "evening"))
-    Check("A time in the next 7 days opens the form on that date: tomorrow 18:00, a title (nobody free needs a dungeon)",
-        tostring(Shows(L["Tomorrow"])) .. " " .. tostring(Shows("18:00")) .. " " .. tostring(titleBox:IsVisible()), "true true true")
+    Check("An evening in the next 7 days opens the form on that date: tomorrow 20:00, Stratholme (you're free and want it)",
+        tostring(Shows(L["Tomorrow"])) .. " " .. tostring(Shows("20:00")) .. " " .. tostring(Shows("Stratholme"))
+        .. " " .. tostring(titleBox:IsVisible()), "true true true false")
     game.Click(Arrow("minutes", 30)); game.Click(Arrow("minutes", 30))
-    Check("The arrows change the time, and the gold frame stays on that time",
-        tostring(Shows("19:00")) .. " " .. tostring(Cell(2, "evening").border:IsShown()), "true true")
+    Check("The arrows change the time, and the gold frame stays on that evening",
+        tostring(Shows("21:00")) .. " " .. tostring(Cell(2, "evening").border:IsShown()), "true true")
+    while not titleBox:IsVisible() do
+        game.Click(Arrow("dungeonIndex", 1))   -- after the last dungeon: a title of your own
+    end
     Look("Times tab, Everyone, the form")
     game.printed = {}
     game.Click(ButtonWithText(L["Plan"]))
@@ -545,7 +529,7 @@ local function RunWindowTest(locale)
         Has(game.printed, L["Pick a dungeon with the arrows, or type a title."]), true)
     titleBox:SetText("Guild outing")
     game.Click(ButtonWithText(L["Plan"]))
-    local outing = Appointments.At(clock, 1, 19, 0, os.date, os.time)
+    local outing = Appointments.At(clock, 1, 21, 0, os.date, os.time)
     Check("\"Plan\" plans it, shared with the guild",
         tostring(mine.appointments[outing] and mine.appointments[outing].title) .. " " .. tostring(mine.appointmentsTime),
         "Guild outing " .. clock)
@@ -585,33 +569,32 @@ local function RunWindowTest(locale)
     Check("Then \"Damage\"", Appointments.AnswerOf(mine, "Anna", deadmines), "D")
 
     game.Click(game.PlayerRow("Anna"))
-    Check("Anna's page: what she planned", AppointmentRow("Anna", deadmines) ~= nil, true)
-    Look("Times tab, Anna")
+    Check("A player's page lists what they want to do, not the appointments", AppointmentRow("Anna", deadmines), nil)
+    Look("Times tab, Anna, with appointments planned")
 
-    game.Click(game.PlayerRow("Kim Surname"))
+    game.Click(EveryoneRow())
     local cancel = ButtonWithText(L["Cancel"], AppointmentRow("Kim Surname", outing))
     game.Click(cancel)
     Check("Cancel asks first", tostring(cancel._text == L["Really cancel?"]) .. " " .. tostring(mine.appointments[outing] ~= nil),
         "true true")
     game.Click(cancel)
     Check("... and the second click cancels it", mine.appointments[outing], nil)
-    Check("Your page still shows Anna's, you're coming", AppointmentRow("Anna", deadmines) ~= nil, true)
+    Check("Anna's is still there, you're coming", AppointmentRow("Anna", deadmines) ~= nil, true)
 
-    -- In the usual week, a time plans the next such day: Thursday 18-21, the next Thursday 18:00.
-    game.Click(EveryoneRow())
+    -- In the usual week, an evening plans the next such day: Thursday, the next Thursday 20:00.
     game.Click(ViewButton(L["Usual week"]))
     game.Click(Cell(4, "evening"))
-    Check("In the usual week, a time plans the next such day", Shows(ns.WhenText(Appointments.NextStart(clock, 4, 18, os.date, os.time))), true)
+    Check("In the usual week, an evening plans the next such day", Shows(ns.WhenText(Appointments.NextStart(clock, 4, 20, os.date, os.time))), true)
     Look("Times tab, Everyone, planning from the usual week")
     game.Click(Cell(4, "evening"))
 
-    -- Today, a time that has begun already: the next half hour instead. START is a Monday at 01:53,
-    -- so pretend it's 18:40 for a moment.
+    -- Today, an evening that has begun already: the next half hour instead. START is a Monday at 01:53,
+    -- so pretend it's 20:40 for a moment.
     local before = clock
-    clock = Appointments.At(START, 0, 18, 40, os.date, os.time)
+    clock = Appointments.At(START, 0, 20, 40, os.date, os.time)
     game.Click(ViewButton(L["Next 7 days"]))
     game.Click(Cell(1, "evening"))
-    Check("Today 18-21 at 18:40 plans today 19:00", Shows(ns.WhenText(Appointments.At(START, 0, 19, 0, os.date, os.time))), true)
+    Check("Today's evening at 20:40 plans today 21:00", Shows(ns.WhenText(Appointments.At(START, 0, 21, 0, os.date, os.time))), true)
     game.Click(Cell(1, "evening"))
     clock = before
     game.Click(ViewButton(L["Usual week"]))

@@ -336,7 +336,7 @@ end
 ---------------------------------------------------------------------------
 
 -- The weekday of a time, Monday = 1 to Sunday = 7, like the grid on the
--- Dungeons tab. (The game's date() counts Sunday = 1.)
+-- Times & Appointments tab. (The game's date() counts Sunday = 1.)
 function Appointments.Weekday(when, date)
     return (date("*t", when).wday + 5) % 7 + 1
 end

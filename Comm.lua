@@ -86,6 +86,8 @@ function ns.StartSharing()
     -- and your appointments and answers that are over (AppointmentsChat.lua).
     ns.WishesChanged()
     ns.AppointmentsChanged()
+    -- Your free times in time blocks that are gone (TimesTab.lua).
+    ns.TidyTimes()
     for _, kind in ipairs(Sharing.KIND_ORDER) do
         ns.ShareYours(kind, me, 5)
     end

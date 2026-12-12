@@ -213,7 +213,7 @@ local function Needs(game, owner, id)
 end
 
 -- The tabs, in their order.
-local TIMES, DUNGEONS, WISHES, PROFESSIONS = 1, 2, 3, 4
+local TIMES, WISHES, PROFESSIONS = 1, 2, 3
 
 -- The visible button with that text, or nil.
 local function Button(game, text)
@@ -239,11 +239,8 @@ end
 local function ClickTime(game, day, blockID)
     game.Click(game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end))
 end
--- On the Dungeons tab, for the player picked on the left; then back.
 local function ClickDungeon(game, id)
-    game.Click(game.Tab(DUNGEONS))
     game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id end))
-    game.Click(game.Tab(TIMES))
 end
 
 -- How many of an item "wisher" wishes for, as "game" knows it (nil: no such wish).
@@ -300,8 +297,8 @@ local function ShowAppointments(game, name)
     end
 end
 
--- Plans tomorrow at 19:00 with a title of its own, like a player would: on
--- Everyone, in the next 7 days, click tomorrow 18-21 (the form opens at 18:00),
+-- Plans tomorrow at 21:00 with a title of its own, like a player would: on
+-- Everyone, in the next 7 days, click tomorrow evening (the form opens at 20:00),
 -- the clock arrow twice, then the What arrow until there's a title box.
 local function PlanTomorrow(game, title)
     ShowAppointments(game, nil)
@@ -358,16 +355,16 @@ local chloe  = NewGame(ROSTER[5], { { "Minage", 60, 75 } },                     
 local martuk = NewGame(ROSTER[6], {})
 
 -- Halsin used a version before 0.7, where anyone could enter anyone's data.
--- He entered Ben's Mining and Anna's Monday afternoon by hand.
+-- He entered Ben's Mining and Anna's Monday evening by hand.
 saved["Halsin Pierog"] = { players = {
     ["Ben Jones"]  = { slots = {}, needs = {}, professions = { [MINING] = { max = 75 } } },
-    ["Anna Smith"] = { slots = { ["1:afternoon"] = true }, needs = {} },
+    ["Anna Smith"] = { slots = { ["1:evening"] = true }, needs = {} },
 } }
 
 print("Evening 1: Halsin and Anna online together")
 LogIn(halsin)
 Check("Halsin's old hand entry for Ben's Mining is gone", Skill(halsin, "Ben Jones", MINING), "-")
-Check("... and the one for Anna's Monday", Free(halsin, "Anna Smith", "1:afternoon"), false)
+Check("... and the one for Anna's Monday", Free(halsin, "Anna Smith", "1:evening"), false)
 LogIn(anna)
 Run(60)
 Check("Halsin got Anna's Alchemy", Skill(halsin, "Anna Smith", ALCHEMY), "120/150")
@@ -460,8 +457,10 @@ now = now + 3600
 LogIn(martuk)
 Run(10)
 LogOut(martuk)
--- Anna typed in her own Wednesday evening with an older version, before it was shared.
+-- Anna typed in her own Wednesday evening with an older version, before it was shared,
+-- and her Friday 21-24, from when there were three time blocks a day.
 saved["Anna Smith"].players["Anna Smith"].slots["3:evening"] = true
+saved["Anna Smith"].players["Anna Smith"].slots["5:late"] = true
 LogIn(halsin)
 LogIn(ben)
 ShowTimes(halsin, "Halsin Pierog")
@@ -470,19 +469,19 @@ ClickDungeon(halsin, DEADMINES)
 Check("Halsin's own page says the guild sees it",
     #halsin.Visible("Guild members with IPforEVER see them."), 1)
 ShowTimes(halsin, "Martuk Pierog")
-ClickTime(halsin, 5, "late")             -- and for his alt: Friday 21-24
+ClickTime(halsin, 5, "evening")          -- and for his alt: Friday evening
 halsin.Click(halsin.Tab(PROFESSIONS))
 Check("Martuk's Professions page says they're read when Halsin plays him",
     #halsin.Visible("One of your characters: read from the game when you play Martuk Pierog."), 1)
 ShowTimes(ben, "Ben Jones")
 ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
 ShowTimes(ben, "Anna Smith")
-ClickTime(ben, 1, "afternoon")           -- Ben tries Anna's Monday 14-18
-Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:afternoon"), false)
+ClickTime(ben, 1, "evening")             -- Ben tries Anna's Monday evening
+Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:evening"), false)
 Run(60)
 Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
 Check("Ben got that Halsin needs Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), true)
-Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:late"), true)
+Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:evening"), true)
 Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
 ShowTimes(ben, "Halsin Pierog")
 for _, text in ipairs(ben.Visible("Shared by")) do print("   " .. text) end
@@ -495,10 +494,10 @@ Check("Ben got Anna's Wednesday evening", Free(ben, "Anna Smith", "3:evening"), 
 
 print("Made-up free times for Halsin: his game corrects them")
 online["Anna Smith"].env.C_ChatInfo.SendAddonMessage("IPforEVER",
-    "T\tHalsin Pierog\t" .. (SERVER_START + math.floor(now)) .. "\tafternoon=1234567", "GUILD")
-Check("At first Ben takes them", Free(ben, "Halsin Pierog", "1:afternoon"), true)
+    "T\tHalsin Pierog\t" .. (SERVER_START + math.floor(now)) .. "\tevening=1234567", "GUILD")
+Check("At first Ben takes them", Free(ben, "Halsin Pierog", "1:evening"), true)
 Run(30)
-Check("Then Halsin's real ones are back at Ben's", Free(ben, "Halsin Pierog", "1:afternoon"), false)
+Check("Then Halsin's real ones are back at Ben's", Free(ben, "Halsin Pierog", "1:evening"), false)
 Check("... with his Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
 
 print("Halsin and Anna log off; Jörg meets only Ben")
@@ -508,6 +507,8 @@ LogIn(joerg)
 Run(90)
 Check("Jörg got Halsin's Thursday, passed on by Ben", Free(joerg, "Halsin Pierog", "4:evening"), true)
 Check("Jörg got Anna's Wednesday, passed on by Ben", Free(joerg, "Anna Smith", "3:evening"), true)
+Check("... but not her old Friday 21-24: her game dropped it at login",
+    tostring(Free(anna, "Anna Smith", "5:late")) .. " " .. tostring(Free(joerg, "Anna Smith", "5:late")), "false false")
 Check("Jörg got Ben's own Saturday", Free(joerg, "Ben Jones", "6:evening"), true)
 
 print("Ben plays on a new computer: nothing saved there")
@@ -593,7 +594,7 @@ print("Evening 7: Anna plans a run for tomorrow; Ben, online, signs up as tank")
 LogIn(anna)
 Run(30)
 PlanTomorrow(anna, "Deadmines with the guild")
-local run = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
+local run = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 21, 0, os.date, os.time)
 Check("Anna planned it", Appointment(anna, "Anna Smith", run), "Deadmines with the guild")
 Run(40)
 Check("Ben got Anna's appointment", Appointment(ben, "Anna Smith", run), "Deadmines with the guild")
@@ -611,7 +612,7 @@ Check("Halsin got Anna's appointment", Appointment(halsin, "Anna Smith", run), "
 Check("... and that Ben comes as tank", Answered(halsin, "Ben Jones", "Anna Smith", run), "T")
 
 print("Anna cancels it: Ben's answer goes by itself, everywhere")
-ShowAppointments(anna, "Anna Smith")
+ShowAppointments(anna, nil)   -- the appointments are on Everyone
 local cancel = AppointmentRow(anna, "Anna Smith", run).cancel
 anna.Click(cancel)
 anna.Click(cancel)
@@ -622,22 +623,26 @@ Check("... and Halsin's game knows that too", Answered(halsin, "Ben Jones", "Ann
 
 print("Evening 8: Halsin says he'll come to Anna's next run as healer")
 PlanTomorrow(anna, "Scarlet Monastery")
-local scarlet = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
+local scarlet = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 21, 0, os.date, os.time)
 Run(40)
 ShowAppointments(halsin, nil)
 halsin.Click(AppointmentRow(halsin, "Anna Smith", scarlet).answerButtons.H)
 Run(40)
 Check("Anna's game knows Halsin comes as healer", Answered(anna, "Halsin Pierog", "Anna Smith", scarlet), "H")
 
-print("Evening 9: Halsin is free tomorrow late, that date only")
+print("Evening 9: Halsin is free on an evening he usually isn't, that date only")
+local days = anna.ns.Planner.NextDays(SERVER_START + math.floor(now), 7, os.date, os.time)
+local column = 2
+while halsin.ns.Planner.IsFree(halsin.ns.db.players["Halsin Pierog"], days[column].weekday, "evening") do
+    column = column + 1
+end
 ShowTimes(halsin, "Halsin Pierog", true)
-ClickTime(halsin, 2, "late")
-local tomorrow = anna.ns.Planner.NextDays(SERVER_START + math.floor(now), 7, os.date, os.time)[2]
+ClickTime(halsin, column, "evening")
 Run(40)
-Check("Anna's game knows Halsin is free tomorrow late",
-    tostring(anna.ns.db.players["Halsin Pierog"].days[tomorrow.key .. ":late"]), "true")
-Check("... and counts him free then", table.concat(anna.ns.Planner.FreeOn(anna.ns.db.players, tomorrow, "late"), ","),
-    "Halsin Pierog")
+Check("Anna's game knows Halsin is free that evening",
+    tostring(anna.ns.db.players["Halsin Pierog"].days[days[column].key .. ":evening"]), "true")
+Check("... and counts him free then",
+    (","  .. table.concat(anna.ns.Planner.FreeOn(anna.ns.db.players, days[column], "evening"), ",") .. ","):find(",Halsin Pierog,") ~= nil, true)
 
 print("Then Halsin plays his alt Sacredo, who is in another guild")
 LogOut(halsin)

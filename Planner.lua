@@ -212,6 +212,28 @@ function Planner.ToggleDay(player, day, blockID)
     return free
 end
 
+-- Drops the player's free times (usual week and dates) in time blocks that
+-- aren't in "blocks" any more: when the grid changes, old entries would count
+-- nowhere and only make messages longer. Returns two booleans: whether any
+-- usual-week times, and any dates, were dropped.
+function Planner.DropOtherBlocks(player, blocks)
+    local known = {}
+    for _, block in ipairs(blocks) do
+        known[block.id] = true
+    end
+    local function Drop(list)
+        local dropped = false
+        for key in pairs(list or {}) do
+            if not known[key:match(":(.+)$")] then
+                list[key] = nil   -- clearing fields while walking them is fine in Lua
+                dropped = true
+            end
+        end
+        return dropped
+    end
+    return Drop(player.slots), Drop(player.days)
+end
+
 -- Drops the player's exceptions for dates that aren't among "days" (the
 -- next 7 days) any more; with "now", all of them when they're too old to
 -- count (see DayException). Returns true if any were dropped.
@@ -462,6 +484,14 @@ function Planner.LevelFits(level, dungeon)
         return false
     end
     return true
+end
+
+-- Does the dungeon fit that level now, or within 2 levels? Your own list of
+-- what you want to do offers these: you can tick one you'll get to soon.
+-- (Counting for Everyone still waits until it fits: LevelFits.)
+function Planner.LevelSoon(level, dungeon)
+    return Planner.LevelFits(level, dungeon) or (level ~= nil and Planner.LevelFits(level + 2, dungeon)
+        and (dungeon.minLevel or 0) > level)
 end
 
 if ns then

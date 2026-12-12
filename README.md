@@ -9,46 +9,40 @@ what people wish for, and appointments to actually meet up.
 
 ## What it does
 
-The window has a player list on the left (filled from the guild roster) and four tabs.
+The window has a player list on the left (filled from the guild roster) and three tabs.
 It speaks German when your game is set to German, and English otherwise. The screenshots below show
 the German window.
 
 ### Times & Appointments
 
-The first tab: who is free when, and what's planned. Doing things together starts here.
+The first tab: who is free when, what they want to do, and what's planned. Doing things together starts here.
+We meet in the evening, from 20:00, so there's one row: the evenings.
 
-- The days open on the **next 7 days**, today first, with their dates. Pick your name and click a time to
-  say you're free then (or, on a time you're usually free, not this time): that counts for that date only.
-- **Usual week** (top right) switches to Monday to Sunday: click the times you can usually play. In the next
+- The evenings open on the **next 7 days**, today first, with their dates. Pick your name and click an
+  evening to say you're free then (or, on an evening you're usually free, not this time): that counts for that
+  date only.
+- **Usual week** (top right) switches to Monday to Sunday: click the evenings you can usually play. In the next
   7 days they show as "usually", unless you said otherwise for that date.
-- Pick **Everyone** to see how many players are free at each time, in either view. Hover a time to see who.
-- On **Everyone**, click a time to plan something then: the line below says who is free, and a form opens,
-  set to that time and to the dungeon the players free then need most. Change the day, the time or the
-  dungeon with the arrows, or pick a title of your own, like "Guild outing". Click **Plan**. You can plan up
-  to two weeks ahead, and have up to 3 planned. Click the time again to close the form.
-- Below the days, everything planned. Answer with **Tank**, **Healer**, **Damage**, **Maybe** or **No**.
-  Click your answer again to take it back. Everyone sees how many come in each role; hover an appointment to
-  see who. You can have up to 4 answers at a time. A player's page lists what they planned and what they're
-  coming to.
+- Below your evenings: **what you want to do**. Tick the dungeons, from those at your level or within 2 levels.
+  Someone else's page shows what they ticked. A player counts for a dungeon only while their level fits it: on
+  their page, a dungeon they're too high for shows in grey.
+- Pick **Everyone** to see how many players are free each evening. Hover one to see who. The line below
+  suggests the best evening, and which dungeon most of the players free then want.
+- On **Everyone**, click an evening to plan something then: who is free, what they want to do together, and a
+  form, set to 20:00 and the dungeon most of them want. Change the day, the time or the dungeon with the arrows,
+  or pick a title of your own, like "Guild outing". Click **Plan**. You can plan up to two weeks ahead, and have
+  up to 3 planned. Click the evening again to close the form.
+- Below, everything planned. Answer with **Tank**, **Healer**, **Damage**, **Maybe** or **No**. Click your
+  answer again to take it back. Everyone sees how many come in each role; hover an appointment to see who. You
+  can have up to 4 answers at a time.
 - Your own appointment has a **Cancel** button: click it twice. Answers to it then disappear by themselves.
 - Chat tells you about new appointments you haven't answered yet, and at login about yours today. 15 minutes
   before one you planned or are coming to, it reminds you. An appointment disappears 3 hours after it started.
-- Free times nobody changed for **30 days** don't count for **Everyone**: that player may have stopped
-  playing. Their page says so. On your own page, the **Still right** button makes yours (and your dungeons)
-  count again, or just change them.
-- Your times are shared with the guild (see below). Everyone enters their own: on someone else's page you see
-  their times, as their own IPforEVER shared them, but you can't change them.
-
-### Dungeons
-
-- Pick your name and tick the dungeons you still need.
-- **Everyone** lists the dungeons people still need, the most-needed first, with who needs them. While you're
-  planning a time on the first tab, only the players free then count.
-- A player counts for a dungeon only while their level fits it: someone who ticked Deadmines at level 18
-  and is 40 now isn't counted. On their own page the dungeon shows in grey.
-- Dungeons nobody changed for **30 days** don't count for **Everyone**.
-- Your dungeons are shared with the guild. On someone else's page you see the dungeons they still need, as
-  their own IPforEVER shared them, but you can't change them.
+- Evenings and dungeons nobody changed for **30 days** don't count for **Everyone**: that player may have
+  stopped playing. Their page says so. On your own page, the **Still right** button makes yours count again, or
+  just change them.
+- Your evenings and dungeons are shared with the guild (see below). Everyone enters their own: on someone
+  else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
 
 ### Wishes
 
@@ -164,7 +158,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Appointments.lua` | Appointments and answers: planning, signing up, what's coming up, reminders, dates (no game functions) |
 | `Data.lua` | Saved data, guild roster, Group Finder dungeons, your own professions and characters, items and recipes |
 | `UI.lua` | The window, the player list, and the tabs |
-| `TimesTab.lua`, `DungeonsTab.lua`, `WishesTab.lua`, `ProfessionsTab.lua` | One page per tab, in this order |
+| `TimesTab.lua`, `WishesTab.lua`, `ProfessionsTab.lua` | One page per tab, in this order |
 | `AppointmentsChat.lua` | Appointments in chat: new ones, yours today, the reminder |
 | `Comm.lua` | Sends and receives professions, free times, dungeons, wishes, promises, appointments and answers over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
@@ -269,8 +263,8 @@ That includes an AI assistant helping you. In short:
 
 - **Shared:** professions, as a player's own game reads them (skill and rank for each profession).
 - **Shared:** free times (the usual week, and exceptions for dates of the next 7 days) and dungeons still
-  needed, as a player enters them on the Times & Appointments and Dungeons tabs for themselves, or for another
-  of their own characters.
+  needed, as a player enters them on the Times & Appointments tab for themselves, or for another of their own
+  characters.
 - **Shared:** wishes and promises, as a player makes them on the Wishes tab for themselves, or for another of
   their own characters.
 - **Shared:** appointments a player planned, and a player's answers to appointments (Times & Appointments tab).
@@ -286,7 +280,7 @@ uses. On WoW Forever that is the full name with surname, like `"Halsin Pierog"`:
 ```lua
 IPforEVERDB.players["Halsin Pierog"] = {
     class = "DRUID", level = 16, inGuild = true,
-    slots = { ["4:evening"] = true },          -- free on Thursdays 18-21 (day 1 = Monday, blocks: ns.BLOCKS)
+    slots = { ["4:evening"] = true },          -- free on Thursday evenings (day 1 = Monday, blocks: ns.BLOCKS)
     slotsTime = 1796000000,                    -- when Halsin entered them himself (nil: not shared)
     needs = { [799] = true },                  -- still needs Deadmines (Group Finder ID)
     needsTime = 1796000000,                    -- when Halsin ticked them himself (nil: not shared)
@@ -343,7 +337,7 @@ The game calls you by your first name only (`UnitName("player")` gives `"Halsin"
 
 ### How free times and dungeons get their time
 
-The Times & Appointments and Dungeons tabs only let you click the times and dungeons of your own characters
+The Times & Appointments tab only lets you click the evenings and dungeons of your own characters
 (`ns.IsYours`). A click
 calls `ns.Entered` (`Comm.lua`), which calls `Sharing.Entered`: the record gets the realm's time (always later
 than its last one), and is shared 30 seconds later.
@@ -530,8 +524,7 @@ until then, for example while you're offline.
 | `Appointments.lua` | The appointments' rules, without game functions: `Plan`, `Cancel`, `DropOver`, `Answer`, `PruneClosed`, `Upcoming`, `NewForYou`, `Due`, and dates (`At`, `NextStart`). Tested in `Tests/AppointmentsTests.lua`. |
 | `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for the Dungeons and Wishes tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives, `AppointmentsChanged` when an appointment list does |
 | `Data.lua` | `ReadOwnProfessions`, which shares your professions when they change, `OwnPlayerKey`, `IsYours` (your characters), and `ReadOwnRecipes` (what you can make, never shared) |
-| `TimesTab.lua` | Calls `ns.Entered` when you click a time of yours (others' can't be clicked), and for appointments you plan and answer; shows when a player's times were shared |
-| `DungeonsTab.lua` | Calls `ns.Entered` when you tick a dungeon of yours, and shows when a player's dungeons were shared |
+| `TimesTab.lua` | Calls `ns.Entered` when you click an evening or tick a dungeon of yours (others' can't be clicked), and for appointments you plan and answer; shows when a player's data was shared; `TidyTimes` drops your free times in time blocks that are gone |
 | `WishesTab.lua` | Calls `ns.Entered` for wishes and promises; `WishesChanged` drops promises to closed wishes and tells you in chat about wishes you can help with |
 | `AppointmentsChat.lua` | `AppointmentsChanged` drops what's over or cancelled and tells you in chat about new and today's appointments; a timer reminds you 15 minutes before |
 | `Professions.lua` | `SetFromGame` sets `professionsTime` |

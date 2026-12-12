@@ -1,21 +1,22 @@
 -- TimesTab.lua
--- The Times & Appointments tab, the first one: who is free when, and what's
--- planned. Doing things together starts here.
+-- The Times & Appointments tab, the first one: who is free when, what they
+-- want to do, and what's planned. Doing things together starts here.
 --
--- At the top, the days, in two views. "Next 7 days" (the one it opens with):
+-- At the top, the evenings (ns.BLOCKS: from 20:00), in two views. "Next 7 days" (the one it opens with):
 -- today and the six days after it, with their dates. "Usual week": Monday to
 -- Sunday, when you can mostly play. A click in the next 7 days counts for
 -- that date only ("free tonight", "not this Thursday", Planner.ToggleDay);
 -- everything else there comes from the usual week.
 --
--- Your own page (or your alt's): click the times you can play. They're
--- shared with the guild (Comm.lua). Everyone else's come from their own
--- IPforEVER: you can look at them, not change them. Below the days: what
--- that player planned, and what they're coming to.
+-- Your own page (or your alt's): click the evenings you can play, and below,
+-- tick the dungeons you want to do. They're shared with the guild (Comm.lua).
+-- Everyone else's come from their own IPforEVER: you can look at them, not
+-- change them.
 --
--- Everyone: the days count who is free when. Click a time to plan something
--- then: a form opens, set to that time and to the dungeon the players free
--- then need most (or a title of your own). Below: everything planned. Answer
+-- Everyone: the days count who is free when, and the line below suggests the
+-- best evening. Click one to plan something then: who is free, what they
+-- want to do together, and a form, set to that evening and the dungeon most
+-- of them want (or a title of your own). Below: everything planned. Answer
 -- with Tank, Healer, Damage, Maybe or No; click your answer again to take it
 -- back. On your own appointment, "Cancel" takes it off (click twice).
 --
@@ -34,15 +35,16 @@ local UI = ns.UI
 local L = ns.L   -- texts in your game's language (Locale.lua)
 
 -- Sizes and positions, in pixels.
-local RIGHT_X, RIGHT_W, WINDOW_H = UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
-local LABEL_W = 50                       -- the time labels left of the grid
+local ROW_H, RIGHT_X, RIGHT_W, WINDOW_H = UI.ROW_H, UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
+local LABEL_W = 60                       -- the time labels left of the grid
 local CELL_W, CELL_H, GAP = 56, 24, 2    -- one grid cell, and the space between cells
 local GRID_TOP = UI.PAGE_TOP             -- top of the day names
 local INFO_Y = GRID_TOP - 16 - #ns.BLOCKS * (CELL_H + GAP) - 6
 local LIST_W = RIGHT_W - 26              -- leaves room for the scroll bar
 local APPOINTMENT_H = 66                 -- an appointment: two lines, then the answer buttons
 local FORM_H = 56                        -- the two lines to plan one
-local TITLE_H = 18                       -- the line above the appointments
+local TITLE_H = 18                       -- the line above a list
+local NAME_W = 300                       -- a dungeon's name; its level range sits next to it
 local ARROW_W, BUTTON_H = 24, 22
 local ANSWER_W = 66
 local STEP = 30                                                -- the form's minutes go in steps of 30
@@ -123,14 +125,34 @@ local function FreeAt(start)
     return Planner.FreeOn(ns.db.players, day, blockID, GetServerTime())
 end
 
--- For the Dungeons tab: the time being planned here, and who is free then.
--- nil when nothing is being planned.
-function ns.PickedTime()
-    if not planning then
-        return nil
+-- What the players "names" want to do, the most-wanted first, at their level:
+-- "Ragefire Chasm (2), Wailing Caverns (1)" (the first three), and the
+-- dungeon most of them want with how many want it, or nil.
+local function WantText(names)
+    local ranked = Planner.RankDungeons(ns.db.players, names, ns.GetDungeons(), GetServerTime())
+    local parts = {}
+    for i = 1, math.min(3, #ranked) do
+        table.insert(parts, string.format("%s (%d)", ranked[i].dungeon.name, #ranked[i].names))
     end
-    local start = FormStart()
-    return start, FreeAt(start)
+    return table.concat(parts, ", "), ranked[1] and ranked[1].dungeon, ranked[1] and #ranked[1].names
+end
+
+-- At login (Comm.lua): your characters' free times in time blocks that are
+-- gone (ns.BLOCKS changed) are dropped, and that's shared.
+function ns.TidyTimes()
+    for name in pairs(ns.YourCharacters()) do
+        local player = ns.db.players[name]
+        -- inGuild: an alt in another guild is left alone.
+        if player and player.inGuild ~= false then
+            local slots, days = Planner.DropOtherBlocks(player, ns.BLOCKS)
+            if slots then
+                ns.Entered(name, "T")
+            end
+            if days then
+                ns.Entered(name, "D")
+            end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -164,7 +186,7 @@ local function FreeThen(day, blockID)
     return Planner.FreeOn(ns.db.players, NextDays()[day], blockID, GetServerTime())
 end
 
--- "Thu 18-21" in the usual week, "Thu 18.12. 18-21" in the next 7 days.
+-- "Thu from 20:00" in the usual week, "Thu 18.12. from 20:00" in the next 7 days.
 local function CellText(cell)
     if showWeek then
         return ns.DAYS[cell.day] .. " " .. ns.BlockLabel(cell.blockID)
@@ -220,10 +242,9 @@ local function PlanFrom(cell)
     form.daysAhead = Planner.DayAt(start, now, date, time).offset
     form.minutes = clock.hour * 60 + clock.min
     form.dungeonIndex = 0
-    local dungeons = ns.GetDungeons()
-    local best = Planner.RankDungeons(ns.db.players, FreeAt(start), dungeons, now)[1]
-    for i, dungeon in ipairs(dungeons) do
-        if best and dungeon.id == best.dungeon.id then
+    local _, best = WantText(FreeAt(start))
+    for i, dungeon in ipairs(ns.GetDungeons()) do
+        if best and dungeon.id == best.id then
             form.dungeonIndex = i
         end
     end
@@ -317,6 +338,12 @@ info:SetPoint("TOPLEFT", RIGHT_X, INFO_Y)
 info:SetWidth(RIGHT_W)
 info:SetJustifyH("LEFT")
 info:SetMaxLines(2)   -- a long list of names ends in "..."; hover the time to see them all
+
+-- Everyone, while planning: what the players free then want to do together.
+local together = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+together:SetWidth(RIGHT_W)
+together:SetJustifyH("LEFT")
+together:SetMaxLines(2)
 
 -- On your own page, when your times and dungeons got old: one click says
 -- they're still right. They get a new time, count again, and are shared.
@@ -608,6 +635,121 @@ local function FillRow(row, appointment)
 end
 
 ---------------------------------------------------------------------------
+-- Below, on a player's page: the dungeons they want to do
+---------------------------------------------------------------------------
+
+local NO_DUNGEONS_TEXT = L["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."]
+
+local wantScroll, wantContent = UI.CreateScrollArea(page, RIGHT_X, INFO_Y, LIST_W, 100)
+
+local wantEmpty = wantContent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+wantEmpty:SetPoint("TOPLEFT", 4, -4)
+wantEmpty:SetWidth(LIST_W - 8)
+wantEmpty:SetJustifyH("LEFT")
+
+local dungeonRows = {}
+
+-- A dungeon row: a box to tick (yours only), the name, the level range.
+-- The whole row is the button, so you can click anywhere on it.
+local function GetDungeonRow(index)
+    if not dungeonRows[index] then
+        local row = UI.CreateRow(wantContent, LIST_W, index)
+
+        -- A checkbox, drawn with Blizzard's own checkbox pictures.
+        row.box = row:CreateTexture(nil, "ARTWORK")
+        row.box:SetSize(ROW_H, ROW_H)
+        row.box:SetPoint("TOPLEFT", 0, 0)
+        row.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+        row.check = row:CreateTexture(nil, "OVERLAY")
+        row.check:SetSize(ROW_H, ROW_H)
+        row.check:SetPoint("TOPLEFT", 0, 0)
+        row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", 28, 0)
+        row.name:SetSize(NAME_W, ROW_H)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+
+        row.range = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.range:SetPoint("TOPLEFT", 28 + NAME_W + 6, 0)
+        row.range:SetSize(LIST_W - (28 + NAME_W + 10), ROW_H)
+        row.range:SetJustifyH("LEFT")
+
+        row:SetScript("OnClick", function(self)
+            if ShowsYours() and self.dungeonID then
+                Planner.ToggleNeed(ns.db.players[UI.selectedName], self.dungeonID)
+                ns.Entered(UI.selectedName, "N")   -- shared with the guild (Comm.lua)
+                ns.RefreshWindow()
+            end
+        end)
+        dungeonRows[index] = row
+    end
+    return dungeonRows[index]
+end
+
+-- The title above the list, the list, and what it says when it's empty.
+-- Yours: the dungeons at your level or within 2 levels, and the ones you
+-- ticked before (to untick them). Someone else's: only the ones they ticked.
+local function RefreshWants(top)
+    local name = UI.selectedName
+    local player = ns.db.players[name]
+    local short = UI.ShortName(name)
+    local yours = ShowsYours()
+    local dungeons = ns.GetDungeons()
+    local list, emptyText = {}, nil
+    for _, dungeon in ipairs(dungeons) do
+        local wants = Planner.Needs(player, dungeon.id)
+        if wants or (yours and Planner.LevelSoon(player.level, dungeon)) then
+            table.insert(list, dungeon)
+        end
+    end
+    if yours then
+        listTitle:SetText(string.format(L["What %s wants to do (click to tick)"], short))
+        if #dungeons == 0 then
+            emptyText = NO_DUNGEONS_TEXT
+        end
+    else
+        listTitle:SetText(string.format(L["What %s wants to do"], short))
+        if not player.needsTime then
+            emptyText = string.format(L["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."], short)
+        elseif #list == 0 then
+            emptyText = string.format(L["%s has no dungeons ticked."], short)
+        end
+    end
+    listTitle:ClearAllPoints()
+    listTitle:SetPoint("TOPLEFT", RIGHT_X, top)
+    top = top - TITLE_H
+    wantScroll:ClearAllPoints()
+    wantScroll:SetPoint("TOPLEFT", RIGHT_X, top)
+    wantScroll:SetSize(LIST_W, WINDOW_H + top - 16)
+
+    for i, dungeon in ipairs(list) do
+        local row = GetDungeonRow(i)
+        row:Show()
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+        row:EnableMouse(yours)   -- yours are clickable: ticks and unticks
+        row.dungeonID = dungeon.id
+        row.box:SetShown(yours)  -- no empty boxes on someone else's list: it can't be clicked
+        row.check:SetShown(Planner.Needs(player, dungeon.id))
+        row.name:SetText(dungeon.name)
+        if Planner.LevelFits(player.level, dungeon) then
+            row.name:SetTextColor(1, 1, 1)
+        else
+            row.name:SetTextColor(0.5, 0.5, 0.5)   -- grey: not their level any more
+        end
+        row.range:SetText(Planner.LevelRangeText(dungeon))
+    end
+    for i = #list + 1, #dungeonRows do
+        dungeonRows[i]:Hide()
+    end
+    wantEmpty:SetText(emptyText or "")
+    wantEmpty:SetShown(emptyText ~= nil)
+    UI.SetContentHeight(wantScroll, wantContent, #list * ROW_H)
+end
+
+---------------------------------------------------------------------------
 -- Filling it in
 ---------------------------------------------------------------------------
 
@@ -682,7 +824,7 @@ local function PlayerInfoText(name)
         end
         return L["Click the times you can usually play. Guild members with IPforEVER see them."]
     end
-    local shared = math.max(player.slotsTime or 0, player.daysTime or 0)
+    local shared = math.max(player.slotsTime or 0, player.daysTime or 0, player.needsTime or 0)
     if shared > 0 then
         -- Shared by their own addon: how long ago they last changed it.
         local age = Sharing.AgeText(now - shared, L)
@@ -721,8 +863,12 @@ local function RefreshInfo()
             best = Planner.BestDays(ns.db.players, NextDays(), ns.BLOCKS, now)[1]
             bestWhen = best and DateText(best.day) .. " " .. ns.BlockLabel(best.blockID)
         end
-        if best then
-            info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."], bestWhen, #best.names))
+        local _, dungeon, wanting = WantText(best and best.names or {})
+        if dungeon then
+            info:SetText(string.format(L["Best evening so far: %s, %d free; %d of them want %s. Click an evening to plan it."],
+                bestWhen, #best.names, wanting, dungeon.name))
+        elseif best then
+            info:SetText(string.format(L["Best evening so far: %s, %d free. Click an evening to plan it."], bestWhen, #best.names))
         elseif Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1] then
             -- There are times, but all of them are old.
             info:SetText(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."])
@@ -732,26 +878,12 @@ local function RefreshInfo()
     end
 end
 
--- The title above the appointments, and what the list says when it's empty.
-local function ListTexts(name)
-    if not name then
-        return L["What's planned"], L["Nothing planned yet. Click a time above to plan a dungeon run or a meetup."]
-    end
-    local short = UI.ShortName(name)
-    local titleText = name == ns.OwnPlayerKey() and L["Your appointments"] or string.format(L["%s's appointments"], short)
-    if ns.IsYours(name) then
-        return titleText, L["Nothing planned. To plan something, click Everyone on the left, then a time."]
-    end
-    return titleText, string.format(L["%s hasn't planned anything, and isn't coming to anything yet."], short)
-end
-
+-- Everyone: the appointments, soonest first.
 local function RefreshList(top)
-    local name = UI.selectedName
-    local list = Appointments.Upcoming(ns.db.players, GetServerTime(), name)
-    local titleText, emptyText = ListTexts(name)
+    local list = Appointments.Upcoming(ns.db.players, GetServerTime())
     listTitle:ClearAllPoints()
     listTitle:SetPoint("TOPLEFT", RIGHT_X, top)
-    listTitle:SetText(titleText)
+    listTitle:SetText(L["What's planned"])
     top = top - TITLE_H
 
     scroll:ClearAllPoints()
@@ -771,7 +903,7 @@ local function RefreshList(top)
     for i = #list + 1, #rows do
         rows[i]:Hide()
     end
-    listEmpty:SetText(emptyText)
+    listEmpty:SetText(L["Nothing planned yet. Click an evening above to plan a dungeon run or a meetup."])
     listEmpty:SetShown(#list == 0)
     UI.SetContentHeight(scroll, content, y)
 end
@@ -781,8 +913,27 @@ function page:Refresh()
     planning = planning and UI.selectedName == nil
     RefreshGrid()
     RefreshInfo()
-    -- Below the line: the form (while planning), then the appointments.
     local top = INFO_Y - math.max(info:GetStringHeight(), 14) - 8
+    -- A player's page: what they want to do. The appointments are on Everyone.
+    local onPlayer = UI.selectedName ~= nil
+    wantScroll:SetShown(onPlayer)
+    scroll:SetShown(not onPlayer)
+    if onPlayer then
+        together:Hide()
+        planner:Hide()
+        titleBox:ClearFocus()
+        RefreshWants(top)
+        return
+    end
+    -- Everyone, while planning: what the players free then want to do, and the form.
+    local wanted = planning and WantText(FreeAt(FormStart())) or ""
+    together:SetShown(wanted ~= "")
+    if wanted ~= "" then
+        together:ClearAllPoints()
+        together:SetPoint("TOPLEFT", RIGHT_X, top + 4)
+        together:SetText(string.format(L["They want to do: %s"], wanted))
+        top = top - math.max(together:GetStringHeight(), 12) - 4
+    end
     planner:SetShown(planning)
     if planning then
         planner:ClearAllPoints()

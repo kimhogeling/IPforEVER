@@ -32,7 +32,6 @@ Data.lua
 UI.lua
 AppointmentsChat.lua
 TimesTab.lua
-DungeonsTab.lua
 WishesTab.lua
 ProfessionsTab.lua
 Comm.lua

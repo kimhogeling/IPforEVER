@@ -38,9 +38,9 @@ Locale.TRANSLATIONS.deDE = {
     ["No players yet. Your guild members appear here once the game has sent the guild roster."] =
         "Noch keine Spieler. Deine Gildenmitglieder erscheinen hier, sobald das Spiel die Gildenliste geschickt hat.",
 
-    -- Dungeons tab (DungeonsTab.lua)
-    ["Dungeons"] = "Dungeons",
+    -- The days and the dungeons (TimesTab.lua)
     ["free"] = "frei",
+    ["from 20:00"] = "ab 20:00",
     ["not"] = "nicht",
     ["usually"] = "meist",
     ["Next 7 days"] = "Nächste 7 Tage",
@@ -50,12 +50,8 @@ Locale.TRANSLATIONS.deDE = {
     ["Nobody is free."] = "Niemand ist frei.",
     ["%s: nobody is free."] = "%s: Niemand ist frei.",
     ["%s, %d free: %s"] = "%s, %d frei: %s",
-    ["Best time so far: %s, %d free. Click a time to plan it."] =
-        "Beste Zeit bisher: %s, %d frei. Klicke auf eine Zeit, um sie zu planen.",
     ["Nobody has shared times yet. Click your name on the left to enter yours."] =
         "Noch niemand hat Zeiten geteilt. Klicke links auf deinen Namen, um deine einzutragen.",
-    ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
-    ["Dungeons %s still needs"] = "Offene Dungeons von %s",
     ["%s has no dungeons ticked."] = "%s hat keine Dungeons abgehakt.",
     ["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."] =
         "In den letzten 30 Tagen hat niemand Zeiten eingetragen. Klicke links auf deinen Namen, um deine einzutragen.",
@@ -64,11 +60,6 @@ Locale.TRANSLATIONS.deDE = {
     ["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"] =
         "Deine Zeiten und Dungeons sind über 30 Tage alt und zählen bei Alle nicht mit. Stimmen sie noch?",
     ["Still right"] = "Stimmt noch",
-    ["What the players free on %s still need"] = "Was die am %s freien Spieler noch brauchen",
-    ["What everyone still needs"] = "Was alle noch brauchen",
-    ["The players free then have no dungeons ticked."] = "Die Spieler, die dann frei sind, haben keine Dungeons abgehakt.",
-    ["No dungeons ticked yet. Click your name on the left and tick the ones you still need."] =
-        "Noch keine Dungeons abgehakt. Klicke links auf deinen Namen und hake die ab, die dir noch fehlen.",
     ["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."] =
         "Die Gruppensuche hat noch keine Dungeons geliefert. Schließe dieses Fenster und öffne es gleich noch einmal.",
 
@@ -143,24 +134,24 @@ Locale.TRANSLATIONS.deDE = {
         "... und %d weitere, bei denen du helfen kannst. Öffne /ip, um sie zu sehen.",
 
     -- Times & Appointments tab (TimesTab.lua) and appointments in chat (AppointmentsChat.lua)
+    ["Best evening so far: %s, %d free. Click an evening to plan it."] =
+        "Bester Abend bisher: %s, %d frei. Klicke auf einen Abend, um ihn zu planen.",
+    ["Best evening so far: %s, %d free; %d of them want %s. Click an evening to plan it."] =
+        "Bester Abend bisher: %s, %d frei; %d davon wollen: %s. Klicke auf einen Abend, um ihn zu planen.",
+    ["Nothing planned yet. Click an evening above to plan a dungeon run or a meetup."] =
+        "Noch nichts geplant. Klicke oben auf einen Abend, um einen Dungeon-Run oder ein Treffen zu planen.",
+    ["They want to do: %s"] = "Das wollen sie machen: %s",
+    ["What %s wants to do"] = "Was %s machen will",
+    ["What %s wants to do (click to tick)"] = "Was %s machen will (zum Abhaken anklicken)",
     ["Times & Appointments"] = "Zeit & Termine",
     ["Click your answer again to take it back."] = "Klicke deine Antwort noch einmal an, um sie zurückzunehmen.",
-    ["Nothing planned yet. Click a time above to plan a dungeon run or a meetup."] =
-        "Noch nichts geplant. Klicke oben eine Zeit an, um einen Dungeon-Run oder ein Treffen zu planen.",
-    ["Nothing planned. To plan something, click Everyone on the left, then a time."] =
-        "Nichts geplant. Zum Planen klicke links auf Alle, dann auf eine Zeit.",
     ["Click the times you can usually play. Guild members with IPforEVER see them."] =
         "Klicke die Zeiten an, zu denen du meistens spielen kannst. Gildenmitglieder mit IPforEVER sehen sie.",
     ["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."] =
         "%s hat noch keine Zeiten geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
-    ["Tick the dungeons you still need. Guild members with IPforEVER see them."] =
-        "Hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
     ["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."] =
         "%s hat noch keine Dungeons geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
     ["What's planned"] = "Was geplant ist",
-    ["Your appointments"] = "Deine Termine",
-    ["%s's appointments"] = "Termine von %s",
-    ["%s hasn't planned anything, and isn't coming to anything yet."] = "%s hat noch nichts geplant und ist noch nirgends dabei.",
     ["When:"] = "Wann:",
     ["What:"] = "Was:",
     ["Title:"] = "Titel:",

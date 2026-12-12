@@ -172,6 +172,21 @@ local function DefineTests(Planner, test, expect)
         expect({ days[7].day, days[7].month, days[7].offset }, { inAWeek.day, inAWeek.month, 6 })
     end)
 
+    test("LevelSoon: the dungeon fits now, or within 2 levels", function()
+        expect({ Planner.LevelSoon(16, DEADMINES), Planner.LevelSoon(15, DEADMINES), Planner.LevelSoon(24, DEADMINES),
+                 Planner.LevelSoon(25, DEADMINES), Planner.LevelSoon(nil, DEADMINES) }, { true, true, true, false, true })
+        expect(Planner.LevelSoon(14, DEADMINES), false)
+    end)
+
+    test("DropOtherBlocks: away with free times in blocks that aren't there any more", function()
+        local player = NewPlayer({ slots = { ["4:evening"] = true, ["4:late"] = true, ["6:afternoon"] = true },
+                                   days = { ["1205:late"] = true, ["1205:evening"] = false } })
+        local evening = { { id = "evening", hour = 20 } }
+        expect({ Planner.DropOtherBlocks(player, evening) }, { true, true })
+        expect({ player.slots, player.days }, { { ["4:evening"] = true }, { ["1205:evening"] = false } })
+        expect({ Planner.DropOtherBlocks(player, evening) }, { false, false })
+    end)
+
     test("DayAt: the date of a time, like NextDays has it, also further ahead", function()
         local days = Planner.NextDays(NOW, 7, date, time)
         local today = date("*t", NOW)
