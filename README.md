@@ -144,6 +144,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Libs/` | Embedded libraries (see below) |
 | `docs/` | The screenshots in this README (the game ignores this folder) |
 | `.gitattributes` | What the release zip leaves out: the files only needed for development |
+| `Makefile` | `make check` (the tests in Docker), `make test`, `make zip` and `make release` |
 | `CLAUDE.md` | Rules for working on the addon with Claude Code: workflow, Lua 5.1, Forever quirks (useful for people too) |
 
 ### Set your editor to Lua 5.1
@@ -158,7 +159,18 @@ Editor settings aren't shared through git (`.idea/` and `.vscode/` are ignored),
 
 ### Run the tests
 
-On a Mac (needs Lua: `brew install lua`), from the addon folder:
+There's no CI on GitLab for this project: **run `make check` before every push.** From the addon folder:
+
+```bash
+make check
+```
+
+It runs all the tests below in a Docker container (needs Docker Desktop), twice: with **Lua 5.1**, the
+game's version, and with Lua 5.4. Then it checks that every file compiles and that no file sets a global by
+accident. The container is thrown away afterwards (`--rm`), so nothing piles up. It takes about half a minute.
+
+Without Docker, `make test` runs the same three tests with the Lua on your computer (`brew install lua`).
+Or run them one at a time:
 
 ```bash
 lua Tests/run.lua
@@ -196,7 +208,7 @@ functions. When the addon starts using a game function it doesn't fake yet, they
 
 Things to keep in mind:
 
-- **Lua version:** Homebrew installs a newer Lua than the game's 5.1 to run the tests. Keep the code to plain Lua that behaves the same in both.
+- **Lua version:** Homebrew installs a newer Lua than the game's 5.1. Keep the code to plain Lua that behaves the same in both; `make check` tests it with Lua 5.1 too.
 - **Where data is saved:** in `WTF/Account/<account>/SavedVariables/IPforEVER.lua`. The game writes it when you log out or `/reload`.
 - **Renaming the folder:** the saved file is named after the addon folder. Rename the folder only while the game is closed, and move that file along with it.
 

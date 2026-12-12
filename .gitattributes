@@ -9,3 +9,4 @@ Tests/run.lua               export-ignore
 Tests/FakeGame.lua          export-ignore
 Tests/WindowTest.lua        export-ignore
 Tests/GuildSimulation.lua   export-ignore
+Makefile                    export-ignore

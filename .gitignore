@@ -3,3 +3,6 @@
 # Editor and IDE settings (IntelliJ, VS Code): each person keeps their own
 .idea/
 .vscode/
+
+# Release zips (make zip)
+IPforEVER-*.zip

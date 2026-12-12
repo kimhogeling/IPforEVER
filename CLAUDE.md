@@ -29,7 +29,10 @@ entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`
 ## Workflow
 
 1. **Tests first.** Write or change the test, see it fail, then change the code.
-2. All three must pass (exit code 0):
+2. `make check` must pass. It runs the three tests below and steps 3 and 4 in a Docker container, with
+   Lua 5.1 (the game's) and 5.4, and removes the container afterwards. There's no CI on GitLab (no runner for
+   this project), so this is the check before every push. Without Docker, `make test` and `make lint` do the
+   same with the Mac's Lua. The three tests, each must end with exit code 0:
    - `lua Tests/run.lua`: the unit tests and the translation checks.
    - `lua Tests/WindowTest.lua`: clicks through the window in English and German; fails on English left
      in the German window. A new screen or text needs a step or check there too.
@@ -139,15 +142,14 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 
 Colleagues install from a zip on GitLab's Releases page (see "Install" in the README).
 
-1. Raise `## Version` in `IPforEVER.toc`, commit, and push.
-2. Tag that commit `v<version>` and push the tag.
-3. Build the zip from the tag. `.gitattributes` decides what's left out (`export-ignore`): a new file
-   only for development needs a line there.
+Write the release notes (what changed, how to install or update) in a file outside the repo, then:
 
-   ```bash
-   git archive --format=zip --prefix=IPforEVER/ -o IPforEVER-<version>.zip v<version>
-   ```
+```bash
+make release VERSION=<version> NOTES=<notes file>
+```
 
-4. Check it: every file the `.toc` lists is in it, under `IPforEVER/`, and nothing else is missing.
-5. `glab release create v<version> IPforEVER-<version>.zip --name "IPforEVER <version>" --notes-file <notes>`.
-   The notes say what changed and how to install or update.
+It stops before changing anything unless you're on `main` with nothing uncommitted and the tag is new. Then
+it runs `make check`, sets `## Version` in `IPforEVER.toc`, commits, tags `v<version>`, pushes both, builds
+the zip from the tag (`make zip`: `git archive`, checked that every file the `.toc` loads is in it), and creates
+the GitLab release with `glab`. `.gitattributes` decides what the zip leaves out (`export-ignore`): a new file
+only for development needs a line there.
