@@ -68,9 +68,9 @@ What players need, and who brings it. In the code (and the saved data) these are
 - What players need, and the promises, are shared with the guild. Everyone enters their own: you can't enter
   them for someone else.
 
-![The Need tab, then called Wishes (Wünsche), in German for Everyone (Alle): what the guild needs, each with its item, how many, who needs it, and who promised to bring it](docs/wishes.webp)
+![The Need tab (Bedarf) in German for Everyone (Alle): what the guild needs, each with its item, how many and who needs it, and that nobody has promised it yet](docs/wishes.webp)
 
-![The Need tab, then called Wishes (Wünsche), in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add it, and what the player needs, none promised yet](docs/wishes-player.webp)
+![The Need tab (Bedarf) in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add it (Eintragen), and what the player needs, none promised yet](docs/wishes-player.webp)
 
 ### Professions
 
