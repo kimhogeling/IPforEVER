@@ -1,11 +1,11 @@
 # IPforEVER
 
 A World of Warcraft addon for our guild **&lt;IPforEVER&gt;** on WoW Forever (game version 1.60.1, interface 16001).
-It helps us play together: who has time when, which dungeons people still need, who has which profession,
-what people wish for, and appointments to actually meet up.
+It helps us play together: who has time which evening, what they want to do, appointments to actually meet
+up, what people need and who brings it, and who has which profession.
 
-> **Status:** early and in progress. Professions, free times, the dungeons people still need, wishes,
-> promises, appointments and answers to them are shared between guild members who use IPforEVER.
+> **Status:** early and in progress. Professions, free evenings, the dungeons people want to do, what people
+> need, promises, appointments and answers to them are shared between guild members who use IPforEVER.
 
 ## What it does
 
@@ -47,6 +47,10 @@ We meet in the evening, from 20:00, so there's one row: the evenings.
 - Your evenings and dungeons are shared with the guild (see below). Everyone enters their own: on someone
   else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
 
+![The Times & Appointments tab in German for Everyone (Alle), the next 7 days: how many are free each evening, gold strips on the two evenings with an appointment, the best evening with the dungeon most want, and the two appointments with their answer buttons](docs/times.webp)
+
+![The Times & Appointments tab in German on a player's own page (Halsin Pierog): the next 7 days with one evening free for that date, one usually free, gold strips on the evenings with an appointment, and the dungeons the player wants to do, ticked](docs/times-player.webp)
+
 ### Need (Bedarf)
 
 What players need, and who brings it. In the code (and the saved data) these are still called "wishes".
@@ -83,12 +87,12 @@ What players need, and who brings it. In the code (and the saved data) these are
 ### Sharing with the guild
 
 Everyone who installs IPforEVER shares their own data automatically: the professions their addon reads
-from the game, the free times and dungeons they enter for themselves, their wishes
-and promises, and their appointments and answers. It goes over the guild's hidden addon channel. Nobody sees these messages in chat.
+from the game, the free evenings and dungeons they enter for themselves, what they need
+and their promises, and their appointments and answers. It goes over the guild's hidden addon channel. Nobody sees these messages in chat.
 
 - **Only in our guild.** For now, IPforEVER works in the guild <IPforEVER> only. With a character in another
   guild (or none) it stays quiet: it sends nothing, takes in nothing, and changes no saved data. `/ip` says so.
-- **Everyone enters their own.** You can only change your own characters' free times, dungeons and wishes.
+- **Everyone enters their own.** You can only change your own characters' evenings, dungeons and what they need.
   Versions before 0.7 let you type in other players' data too. That was never shared, and it's removed when
   you log in with 0.7 or newer.
 - **The newest data wins.** Each piece of data comes with the time it was read or entered.
@@ -98,12 +102,12 @@ and promises, and their appointments and answers. It goes over the guild's hidde
   someone else was online with both of you.
 - **It sends only a little.** One short message every couple of seconds at most, so it stays well below
   the server's limit.
-- **Your own data stays yours.** Nobody else's addon can change your professions, free times, dungeons,
-  wishes, promises, appointments or answers.
+- **Your own data stays yours.** Nobody else's addon can change your professions, free evenings, dungeons,
+  what you need, promises, appointments or answers.
 - **Your other characters too.** Once you've played a character with IPforEVER, what you enter for it while
   playing another one is shared as well.
-- **New computer?** Your free times, dungeons, wishes, promises, appointments and answers come back from the
-  guild the first time you log in.
+- **New computer?** Your free evenings, dungeons, what you need, promises, appointments and answers come back
+  from the guild the first time you log in.
 
 The details are in [How data sharing works](#how-data-sharing-works).
 
@@ -115,7 +119,7 @@ The details are in [How data sharing works](#how-data-sharing-works).
 3. Start the game. If the addon doesn't show up, check the **AddOns** button on the character selection screen.
 
 **To update:** close the game, move the old `IPforEVER` folder to the Trash, put the new one in its place,
-and start the game. Your saved data (free times, wishes and so on) is kept in the game's `WTF` folder, not
+and start the game. Your saved data (evenings, what you need and so on) is kept in the game's `WTF` folder, not
 in the addon's folder, so it stays.
 
 ### For developers: the source code
@@ -214,8 +218,8 @@ lua Tests/GuildSimulation.lua
 - **`Tests/run.lua`** tests the rules one at a time: the logic files, and that every text has its German version.
   `/ip test` runs the same tests in the game.
 - **`Tests/WindowTest.lua`** opens the window in a fake game and clicks through it like a player: all three
-  tabs, entering your own times and dungeons (and that others' can't be clicked), shared professions,
-  making and promising wishes (shift-clicking an item, too),
+  tabs, entering your own evenings and dungeons (and that others' can't be clicked), planning, answering and
+  cancelling appointments, shared professions, adding what you need and promising it (shift-clicking an item, too),
   tooltips, chat messages, someone leaving the guild, the minimap button and `/ip`. It does that in an English game and then in a German one, and fails if any English is left in the
   German window. `lua Tests/WindowTest.lua show` also prints every text it sees, handy for proofreading
   the German. Run it whenever you change the window or its texts.
@@ -267,10 +271,10 @@ That includes an AI assistant helping you. In short:
 ### What is shared, and what isn't
 
 - **Shared:** professions, as a player's own game reads them (skill and rank for each profession).
-- **Shared:** free times (the usual week, and exceptions for dates of the next 7 days) and dungeons still
-  needed, as a player enters them on the Times & Appointments tab for themselves, or for another of their own
+- **Shared:** free evenings (the usual week, and exceptions for dates of the next 7 days) and the dungeons
+  they want to do, as a player enters them on the Times & Appointments tab for themselves, or for another of their own
   characters.
-- **Shared:** wishes and promises, as a player makes them on the Need tab for themselves, or for another of
+- **Shared:** what a player needs ("wishes" in the code) and promises, as a player makes them on the Need tab for themselves, or for another of
   their own characters.
 - **Shared:** appointments a player planned, and a player's answers to appointments (Times & Appointments tab).
 - **Nobody enters data for someone else** (since 0.7). Only they know for sure.
@@ -285,16 +289,18 @@ uses. On WoW Forever that is the full name with surname, like `"Halsin Pierog"`:
 ```lua
 IPforEVERDB.players["Halsin Pierog"] = {
     class = "DRUID", level = 16, inGuild = true,
-    slots = { ["4:evening"] = true },          -- free on Thursday evenings (day 1 = Monday, blocks: ns.BLOCKS)
+    slots = { ["4:evening"] = true },          -- usually free on Thursday evenings (day 1 = Monday, blocks: ns.BLOCKS)
     slotsTime = 1796000000,                    -- when Halsin entered them himself (nil: not shared)
-    needs = { [799] = true },                  -- still needs Deadmines (Group Finder ID)
+    days = { ["1215:evening"] = true },        -- free on 15 December too, that date only (false: not this time)
+    daysTime = 1796000000,
+    needs = { [799] = true },                  -- wants to do the Deadmines (Group Finder ID; "needs" from older versions)
     needsTime = 1796000000,                    -- when Halsin ticked them himself (nil: not shared)
     professions = {                            -- by the profession's skill line ID
         [165] = { skill = 89, max = 150 },     -- Leatherworking 89/150
         [129] = { skill = 50, max = 75 },      -- First Aid 50/75
     },
     professionsTime = 1796000000,              -- when Halsin's own game read them (nil: not shared)
-    wishes = { [5631] = 5 },                   -- wishes for 5 Rage Potions (by item ID)
+    wishes = { [5631] = 5 },                   -- needs 5 Rage Potions (by item ID; the Need tab)
     wishesTime = 1796000000,                   -- when Halsin last changed his wishes
     promises = { ["Ben Jones"] = { [785] = true } },   -- will bring Ben the Mageroyal he wished for
     promisesTime = 1796000000,                 -- when Halsin last changed his promises
@@ -302,7 +308,8 @@ IPforEVERDB.players["Halsin Pierog"] = {
 }                                              --   can make, read from its window. Never shared.
 ```
 
-`professionsTime`, `slotsTime`, `needsTime`, `wishesTime` and `promisesTime` are the realm's clock (`GetServerTime()`, seconds), which is
+`professionsTime`, `slotsTime`, `daysTime`, `needsTime`, `wishesTime` and `promisesTime` (and the appointments' times, see
+`Appointments.lua`) are the realm's clock (`GetServerTime()`, seconds), which is
 the same for everyone. They decide which data is newest. Each kind has its own time, so changing your free
 times doesn't make your professions "new".
 
@@ -360,7 +367,7 @@ Three more cases:
 
 ### How wishes and promises work
 
-A player's wishes (`W`) and their promises (`B`, for "bring") are two records of their own, like their free
+The Need tab: in the code and the messages, what a player needs is still called a "wish". A player's wishes (`W`) and their promises (`B`, for "bring") are two records of their own, like their free
 times: nobody writes into anyone else's. Making a wish, taking one off, or clicking a wish to promise it
 calls `ns.Entered`, which gives that record a new time and shares it 30 seconds later.
 
@@ -405,13 +412,13 @@ A message is one line of text, at most 255 characters, with fields separated by 
 | Kind | Format | Example | Meaning |
 | --- | --- | --- | --- |
 | `P` | `P\tname\ttime\tid:skill:max,...` | `P\tHalsin Pierog\t1796000000\t129:50:75,165:89:150` | A player's professions, as their own game read them at `time`. The IDs are sorted. |
-| `T` | `T\tname\ttime\tblock=days;...` | `T\tHalsin Pierog\t1796000000\tevening=24;late=5` | When a player is usually free: for each time block (`afternoon`, `evening`, `late`; A to Z), the days, Monday = 1. Here: Tuesday and Thursday 18–21, Friday 21–24. Empty: free at no time. |
-| `N` | `N\tname\ttime\tid,...` | `N\tHalsin Pierog\t1796000000\t799,1982` | The dungeons a player still needs, by Group Finder ID, smallest first. Empty: none. |
-| `W` | `W\tname\ttime\tid:count,...` | `W\tJörg Weber\t1796000000\t785:20,5631:5` | A player's wishes: the item ID and how many, smallest ID first. Here: 20 Mageroyal and 5 Rage Potions. Empty: no wishes. |
+| `T` | `T\tname\ttime\tblock=days;...` | `T\tHalsin Pierog\t1796000000\tevening=24` | When a player is usually free: for each time block (A to Z), the days, Monday = 1. Here: Tuesday and Thursday evenings. Today the only block is `evening` (from 20:00); older versions also sent `afternoon` and `late`: those are dropped. Empty: free at no time. |
+| `N` | `N\tname\ttime\tid,...` | `N\tHalsin Pierog\t1796000000\t799,1982` | The dungeons a player wants to do, by Group Finder ID, smallest first. Empty: none. |
+| `W` | `W\tname\ttime\tid:count,...` | `W\tJörg Weber\t1796000000\t785:20,5631:5` | What a player needs (the Need tab): the item ID and how many, smallest ID first. Here: 20 Mageroyal and 5 Rage Potions. Empty: nothing. |
 | `B` | `B\tname\ttime\twisher:id;...` | `B\tAnna Smith\t1796000000\tBen Jones:5631;Jörg Weber:785` | What a player promised to bring, and to whom: by wisher A to Z, then by item ID. Empty: no promises. |
 | `A` | `A\tname\ttime\tstart:dID;start:tTitle;...` | `A\tAnna Smith\t1796000000\t1796050800:d799;1796137200:tGuild outing` | A player's appointments: when each starts (the realm's clock), and a dungeon (Group Finder ID) or a title; soonest first. Empty: none. |
 | `S` | `S\tname\ttime\tplanner:start:answer;...` | `S\tBen Jones\t1796000000\tAnna Smith:1796050800:T` | A player's answers: whose appointment, when it starts, and `T`, `H`, `D`, `M` or `N`. By planner A to Z, then by start. Empty: none. |
-| `D` | `D\tname\ttime\tblock=MMDD±,...;...` | `D\tHalsin Pierog\t1796000000\tevening=1204-,1205+` | A player's exceptions for dates of the next 7 days: for each time block (A to Z), the dates by month and day, `+` free, `-` not this time. Here: not on 4 December 18–21 (though usually free then), but on 5 December. Without the year: a `D` older than 8 days counts for nothing. Empty: none. |
+| `D` | `D\tname\ttime\tblock=MMDD±,...;...` | `D\tHalsin Pierog\t1796000000\tevening=1204-,1205+` | A player's exceptions for dates of the next 7 days: for each time block (A to Z), the dates by month and day, `+` free, `-` not this time. Here: not on the evening of 4 December (though usually free then), but on 5 December. Without the year: a `D` older than 8 days counts for nothing. Empty: none. |
 | `R` | `R\tid` | `R\t482913` | "I just came online: tell me what you know." The `id` is random for each login, so the addon can ignore its own request when it comes back. |
 
 Anything else is ignored:
@@ -555,7 +562,7 @@ Older versions of the addon ignore messages they don't understand. So:
   games (see "Run the tests").
 - **In the game:** you need two players with this version. Log in together and wait about 10 seconds.
   The other player's page on the Professions tab then says "Shared by … own IPforEVER, just now".
-  Then click a time on your own page on the Times & Appointments tab: about 30 seconds later, it shows on the
+  Then click an evening on your own page on the Times & Appointments tab: about 30 seconds later, it shows on the
   other player's window too, and your page there says "Shared by …".
   Then add something you need on your own page on the Need tab: about 30 seconds later it shows on the other
   player's Need tab. When they click it, your entry says who brings it.
