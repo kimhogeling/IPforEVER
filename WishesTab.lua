@@ -34,7 +34,7 @@ local MAX_TOLD_AT_ONCE = 3
 -- Shown for an item while the game doesn't know its icon.
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
-local page = UI.CreatePage(L["Wishes"])
+local page = UI.CreatePage(L["Need"])
 
 local title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOPLEFT", RIGHT_X, TITLE_Y)
@@ -105,7 +105,7 @@ end)
 local addButton = CreateFrame("Button", nil, adder, "UIPanelButtonTemplate")
 addButton:SetSize(110, 22)
 addButton:SetPoint("LEFT", countBox, "RIGHT", 8, 0)
-addButton:SetText(L["Add wish"])
+addButton:SetText(L["Add"])
 
 -- Adds the wish in the boxes to the list of the selected character (yours).
 local function AddWish()
@@ -119,7 +119,7 @@ local function AddWish()
         return
     end
     if Wishes.Add(ns.db.players[name], itemID, tonumber(countBox:GetText())) == "full" then
-        ns.Say(string.format(L["You have %d wishes already. Take one off first."], Wishes.MAX_WISHES))
+        ns.Say(string.format(L["You have %d entries already. Take one off first."], Wishes.MAX_WISHES))
         return
     end
     ns.Entered(name, "W")   -- shared with the guild (Comm.lua)
@@ -221,9 +221,9 @@ function ns.TellWishesForYou()
         local wish = found.wish
         local who, item = UI.ShortName(wish.wisher), ns.ItemText(wish.itemID)
         if found.make then
-            ns.Say(string.format(L["%s wishes for %s x%d: you can make it. Open /ip to promise it."], who, item, wish.count))
+            ns.Say(string.format(L["%s needs %s x%d: you can make it. Open /ip to promise it."], who, item, wish.count))
         else
-            ns.Say(string.format(L["%s wishes for %s x%d: you have %d. Open /ip to promise it."], who, item, wish.count,
+            ns.Say(string.format(L["%s needs %s x%d: you have %d. Open /ip to promise it."], who, item, wish.count,
                 found.have))
         end
     end
@@ -376,27 +376,27 @@ end
 -- The title, and the text above the list.
 local function Texts(name, wishCount)
     if not name then
-        local makeOne = L["To make a wish, click your name on the left."]
+        local makeOne = L["To add what you need, click your name on the left."]
         if wishCount == 0 then
-            return L["What the guild wishes for"], L["Nobody wishes for anything yet."] .. " " .. makeOne
+            return L["What the guild needs"], L["Nobody needs anything yet."] .. " " .. makeOne
         end
-        return L["What the guild wishes for"],
-            L["Click a wish to promise you'll bring it; click again to take the promise back."] .. " " .. makeOne
+        return L["What the guild needs"],
+            L["Click an entry to promise you'll bring it; click again to take the promise back."] .. " " .. makeOne
     end
     local short = UI.ShortName(name)
-    local titleText = name == ns.OwnPlayerKey() and L["Your wishes"] or string.format(L["%s's wishes"], short)
+    local titleText = name == ns.OwnPlayerKey() and L["What you need"] or string.format(L["What %s needs"], short)
     if ns.IsYours(name) then
-        local how = L["Shift-click an item (bags, chat, profession window) to put it in the box, or type its item ID. Right-click a wish to take it off the list."]
+        local how = L["Shift-click an item (bags, chat, profession window) to put it in the box, or type its item ID. Right-click an entry to take it off the list."]
         if wishCount == 0 then
-            return titleText, how .. "\n" .. L["No wishes yet."]
+            return titleText, how .. "\n" .. L["Nothing entered yet."]
         end
         return titleText, how
     end
     if wishCount == 0 then
-        return titleText, string.format(L["%s has no wishes."], short) .. " "
-            .. L["Each player makes their own wishes, in their own IPforEVER."]
+        return titleText, string.format(L["%s needs nothing."], short) .. " "
+            .. L["Each player enters what they need, in their own IPforEVER."]
     end
-    return titleText, L["Click a wish to promise you'll bring it; click again to take the promise back."]
+    return titleText, L["Click an entry to promise you'll bring it; click again to take the promise back."]
 end
 
 -- UI.lua calls this whenever the window redraws while this tab is open.

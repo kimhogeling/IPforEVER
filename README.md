@@ -44,24 +44,26 @@ We meet in the evening, from 20:00, so there's one row: the evenings.
 - Your evenings and dungeons are shared with the guild (see below). Everyone enters their own: on someone
   else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
 
-### Wishes
+### Need (Bedarf)
+
+What players need, and who brings it. In the code (and the saved data) these are still called "wishes".
 
 - On your own page, shift-click an item into the box (from your bags, chat or a profession window), or type
-  its item ID. Say how many and click **Add wish**. Once you have it, right-click the wish to take it off
-  your list. You can have up to 12 wishes.
-- On someone else's page, or on **Everyone**, click a wish to promise you'll bring it. The wish then says who
-  brings it. Click again to take the promise back. You can have up to 5 promises.
-- Your game tells you in chat about wishes you could help with: items you have in your bags or bank, or that
-  one of your professions can make (it learns that when you open the profession's window). It tells you
-  about each wish once per login.
-- Wishes nobody touched for 30 days are hidden from the others. When a wish comes off its list, the promises
-  to it disappear by themselves.
-- Wishes and promises are shared with the guild. Everyone makes their own wishes: you can't enter them for
-  someone else.
+  its item ID. Say how many and click **Add**. Once you have it, right-click the entry to take it off
+  your list. You can have up to 12 entries.
+- On someone else's page, or on **Everyone**, click an entry to promise you'll bring it. The entry then says
+  who brings it. Click again to take the promise back. You can have up to 5 promises.
+- Your game tells you in chat about things others need that you could help with: items you have in your bags
+  or bank, or that one of your professions can make (it learns that when you open the profession's window).
+  It tells you about each one once per login.
+- Entries nobody touched for 30 days are hidden from the others. When an entry comes off its list, the
+  promises to it disappear by themselves.
+- What players need, and the promises, are shared with the guild. Everyone enters their own: you can't enter
+  them for someone else.
 
-![The Wishes tab in German for Everyone (Alle): the guild's wishes, each with its item, how many, who wished for it, and who promised to bring it](docs/wishes.webp)
+![The Need tab, then called Wishes (Wünsche), in German for Everyone (Alle): what the guild needs, each with its item, how many, who needs it, and who promised to bring it](docs/wishes.webp)
 
-![The Wishes tab in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add the wish, and the player's wishes, none promised yet](docs/wishes-player.webp)
+![The Need tab, then called Wishes (Wünsche), in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add it, and what the player needs, none promised yet](docs/wishes-player.webp)
 
 ### Professions
 
@@ -265,7 +267,7 @@ That includes an AI assistant helping you. In short:
 - **Shared:** free times (the usual week, and exceptions for dates of the next 7 days) and dungeons still
   needed, as a player enters them on the Times & Appointments tab for themselves, or for another of their own
   characters.
-- **Shared:** wishes and promises, as a player makes them on the Wishes tab for themselves, or for another of
+- **Shared:** wishes and promises, as a player makes them on the Need tab for themselves, or for another of
   their own characters.
 - **Shared:** appointments a player planned, and a player's answers to appointments (Times & Appointments tab).
 - **Nobody enters data for someone else** (since 0.7). Only they know for sure.
@@ -522,7 +524,7 @@ until then, for example while you're offline.
 | `Sharing.lua` | The rules, without game functions:<br>• the kinds of records: `KINDS`<br>• the messages: `Encode`, `EncodeRequest`, `Decode`<br>• which data wins: `Apply`, `AllShared`<br>• free times and dungeons entered in the window: `Entered`, `ClaimOldEntries`, `DropHandEntries`<br>• the outbox: `NewOutbox`, `Queue`, `Heard`, `Next`, `PutBack`<br>• `AgeText`<br>Tested in `Tests/SharingTests.lua`. |
 | `Wishes.lua` | The wishlist's rules, without game functions: `Add`, `Remove`, `TogglePromise`, `PruneClosed`, `Open`, `SetCrafts`, `ForYou`. Tested in `Tests/WishesTests.lua`. |
 | `Appointments.lua` | The appointments' rules, without game functions: `Plan`, `Cancel`, `DropOver`, `Answer`, `PruneClosed`, `Upcoming`, `NewForYou`, `Due`, and dates (`At`, `NextStart`). Tested in `Tests/AppointmentsTests.lua`. |
-| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for the Dungeons and Wishes tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives, `AppointmentsChanged` when an appointment list does |
+| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for the Times & Appointments and Need tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives, `AppointmentsChanged` when an appointment list does |
 | `Data.lua` | `ReadOwnProfessions`, which shares your professions when they change, `OwnPlayerKey`, `IsYours` (your characters), and `ReadOwnRecipes` (what you can make, never shared) |
 | `TimesTab.lua` | Calls `ns.Entered` when you click an evening or tick a dungeon of yours (others' can't be clicked), and for appointments you plan and answer; shows when a player's data was shared; `TidyTimes` drops your free times in time blocks that are gone |
 | `WishesTab.lua` | Calls `ns.Entered` for wishes and promises; `WishesChanged` drops promises to closed wishes and tells you in chat about wishes you can help with |
@@ -552,8 +554,8 @@ Older versions of the addon ignore messages they don't understand. So:
   The other player's page on the Professions tab then says "Shared by … own IPforEVER, just now".
   Then click a time on your own page on the Times & Appointments tab: about 30 seconds later, it shows on the
   other player's window too, and your page there says "Shared by …".
-  Then make a wish on your own page on the Wishes tab: about 30 seconds later it shows on the other player's
-  Wishes tab. When they click it, your wish says who brings it.
+  Then add something you need on your own page on the Need tab: about 30 seconds later it shows on the other
+  player's Need tab. When they click it, your entry says who brings it.
 
 ## Libraries
 

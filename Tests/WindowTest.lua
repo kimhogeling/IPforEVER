@@ -151,7 +151,7 @@ local function RunWindowTest(locale)
         end)
     end
     local function AddButton()
-        return game.Find(function(o) return o._kind == "Button" and o._text == ns.L["Add wish"] end)
+        return game.Find(function(o) return o._kind == "Button" and o._text == ns.L["Add"] end)
     end
     local function EveryoneRow()
         return game.Find(function(o)
@@ -373,7 +373,7 @@ local function RunWindowTest(locale)
     local item = T.items
     game.Click(game.Tab(WISHES))
     Check("The Wishes tab opens", game.selectedTab, WISHES)
-    Check("Nobody wishes for anything yet", Shows(L["Nobody wishes for anything yet."]), true)
+    Check("Nobody wishes for anything yet", Shows(L["Nobody needs anything yet."]), true)
     Check("No box to make a wish in the Everyone view", game.env.IPforEVERWishItem:IsVisible(), false)
     Look("Wishes tab, Everyone, empty")
 
@@ -441,7 +441,7 @@ local function RunWindowTest(locale)
     game.Fire("TRADE_SKILL_SHOW")
     Check("Your own window: you can make Linen Bags", mine.crafts and mine.crafts[T.Tailoring][LINEN_BAG], true)
     Check("... not what you haven't learned", mine.crafts[T.Tailoring][4240], nil)
-    local told = FakeGame.Plain(string.format(L["%s wishes for %s x%d: you can make it. Open /ip to promise it."],
+    local told = FakeGame.Plain(string.format(L["%s needs %s x%d: you can make it. Open /ip to promise it."],
         "Ben", game.ItemLink(LINEN_BAG), 2))
     Check("Chat tells you that you can make Ben's wish", Has(game.printed, told), true)
     game.Fire("TRADE_SKILL_LIST_UPDATE")
@@ -466,7 +466,7 @@ local function RunWindowTest(locale)
     Look("Wishes tab, Ben, after promising")
 
     game.Click(EveryoneRow())
-    Check("Everyone: the guild's wishes", Shows(L["What the guild wishes for"]), true)
+    Check("Everyone: the guild's wishes", Shows(L["What the guild needs"]), true)
     Check("... with who wished for each", Shows(string.format(L["for %s"], "Ben")), true)
     Check("... yours too", Shows(string.format(L["for %s"], "Kim Surname")), true)
     Look("Wishes tab, Everyone")

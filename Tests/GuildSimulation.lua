@@ -264,7 +264,7 @@ local function Told(game, part)
     return found
 end
 
--- In a game's window: opens the Wishes tab and picks a player on the left.
+-- In a game's window: opens the Need tab (Wishes in the code) and picks a player on the left.
 local function ShowWishes(game, name)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
@@ -535,21 +535,21 @@ joerg.PressEnter(itemBox)
 Check("Jörg wishes for 5 Rage Potions", Wish(joerg, "Jörg Weber", RAGE_POTION), 5)
 Run(60)
 Check("Ben got Jörg's wish", Wish(ben, "Jörg Weber", RAGE_POTION), 5)
-for _, line in ipairs(Told(ben, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+for _, line in ipairs(Told(ben, " needs ")) do print("   " .. FakeGame.Plain(line)) end
 Check("Ben's game (English) told him he has some",
-    #Told(ben, "Jörg Weber wishes for [Rage Potion] x5: you have 3. Open /ip to promise it."), 1)
+    #Told(ben, "Jörg Weber needs [Rage Potion] x5: you have 3. Open /ip to promise it."), 1)
 
 print("Anna comes online and opens her Alchemy window")
 LogIn(anna)
 Run(60)
 Check("Anna got Jörg's wish, from Jörg or Ben", Wish(anna, "Jörg Weber", RAGE_POTION), 5)
-Check("Her game said nothing yet: it doesn't know she can make it", #Told(anna, "wishes for"), 0)
+Check("Her game said nothing yet: it doesn't know she can make it", #Told(anna, " needs "), 0)
 anna.more.tradeSkill.name = "Alchemy"
 anna.more.tradeSkill.recipes = { { id = 6617, learned = true, output = RAGE_POTION } }
 anna.Fire("TRADE_SKILL_SHOW")
-for _, line in ipairs(Told(anna, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+for _, line in ipairs(Told(anna, " needs ")) do print("   " .. FakeGame.Plain(line)) end
 Check("Then it told her she can make it",
-    #Told(anna, "Jörg Weber wishes for [Rage Potion] x5: you can make it. Open /ip to promise it."), 1)
+    #Told(anna, "Jörg Weber needs [Rage Potion] x5: you can make it. Open /ip to promise it."), 1)
 ShowWishes(anna, "Jörg Weber")
 anna.Click(WishRow(anna, "Jörg Weber", RAGE_POTION))   -- "I'll bring it"
 Run(60)
@@ -586,9 +586,9 @@ end
 now = now + 86400
 LogIn(ben)
 Run(30)
-for _, line in ipairs(Told(ben, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
+for _, line in ipairs(Told(ben, " needs ")) do print("   " .. FakeGame.Plain(line)) end
 Check("His game remembers Chloe's wish, and that he has some",
-    #Told(ben, "Chloe Martin wishes for [Rage Potion] x1: you have 3."), 1)
+    #Told(ben, "Chloe Martin needs [Rage Potion] x1: you have 3."), 1)
 
 print("Evening 7: Anna plans a run for tomorrow; Ben, online, signs up as tank")
 LogIn(anna)
