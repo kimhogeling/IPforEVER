@@ -2,7 +2,7 @@
 ## Title: IPforEVER
 ## Notes: Our guild addon: see who has time when, plan dungeon runs and meetups, say what you need, and see who has which profession.
 ## Notes-deDE: Unser Gilden-Addon: sehen, wer wann Zeit hat, Dungeons und Treffen planen, sagen, was man braucht, und sehen, wer welchen Beruf hat.
-## Version: 0.7.2
+## Version: 0.8.0
 ## SavedVariables: IPforEVERDB
 
 # Libraries first: each one needs the ones above it.
