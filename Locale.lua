@@ -55,6 +55,13 @@ Locale.TRANSLATIONS.deDE = {
     ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
     ["Dungeons %s still needs"] = "Offene Dungeons von %s",
     ["%s has no dungeons ticked."] = "%s hat keine Dungeons abgehakt.",
+    ["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."] =
+        "In den letzten 30 Tagen hat niemand Zeiten eingetragen. Klicke links auf deinen Namen, um deine einzutragen.",
+    ["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."] =
+        "Von %s selbst geteilt (über IPforEVER), %s. Über 30 Tage alt: zählt bei Alle nicht mit.",
+    ["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"] =
+        "Deine Zeiten und Dungeons sind über 30 Tage alt und zählen bei Alle nicht mit. Stimmen sie noch?",
+    ["Still right"] = "Stimmt noch",
     ["What the players free on %s still need"] = "Was die am %s freien Spieler noch brauchen",
     ["What everyone still needs"] = "Was alle noch brauchen",
     ["The players free then have no dungeons ticked."] = "Die Spieler, die dann frei sind, haben keine Dungeons abgehakt.",

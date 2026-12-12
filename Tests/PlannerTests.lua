@@ -87,6 +87,68 @@ local function DefineTests(Planner, test, expect)
     end)
 
     ---------------------------------------------------------------------------
+    -- Old free times and dungeons
+    ---------------------------------------------------------------------------
+
+    local NOW = 1796000000
+    local DAY = 24 * 60 * 60
+
+    test("IsOld: shared more than 30 days ago", function()
+        expect(Planner.KEEP, 30 * DAY)
+        expect(Planner.IsOld(NOW - 31 * DAY, NOW), true)
+        expect(Planner.IsOld(NOW - 30 * DAY, NOW), false)
+        expect(Planner.IsOld(NOW, NOW), false)
+        expect(Planner.IsOld(nil, NOW), false)              -- not shared yet: nothing to age
+        expect(Planner.IsOld(NOW - 31 * DAY, nil), false)   -- no clock given: everything counts
+    end)
+
+    test("FreePlayers leaves out free times nobody updated for 30 days", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Ben  = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Carl = NewPlayer({ slots = { ["4:evening"] = true } }),
+        }
+        players.Anna.slotsTime = NOW - 2 * DAY
+        players.Ben.slotsTime = NOW - 45 * DAY   -- stopped playing in the summer
+        expect(Planner.FreePlayers(players, 4, "evening", NOW), { "Anna", "Carl" })
+        expect(Planner.FreePlayers(players, 4, "evening"), { "Anna", "Ben", "Carl" })
+    end)
+
+    test("BestSlots counts only free times that aren't old", function()
+        local players = {
+            Anna = NewPlayer({ slots = { ["4:evening"] = true } }),
+            Ben  = NewPlayer({ slots = { ["4:evening"] = true, ["6:late"] = true } }),
+        }
+        players.Ben.slotsTime = NOW - 45 * DAY
+        expect(Planner.BestSlots(players, 7, BLOCKS, NOW), {
+            { day = 4, blockID = "evening", names = { "Anna" } },
+        })
+    end)
+
+    test("RankDungeons leaves out dungeons ticked by players who didn't update them for 30 days", function()
+        local players = {
+            Anna = NewPlayer({ level = 20, needs = { [799] = true } }),
+            Ben  = NewPlayer({ level = 20, needs = { [799] = true } }),
+        }
+        players.Ben.needsTime = NOW - 45 * DAY
+        expect(Planner.RankDungeons(players, { "Anna", "Ben" }, { DEADMINES }, NOW), {
+            { dungeon = DEADMINES, names = { "Anna" } },
+        })
+    end)
+
+    test("NeedsReview: old free times or dungeons that would count if they were fresh", function()
+        local player = NewPlayer({ slots = { ["4:evening"] = true }, needs = { [799] = true } })
+        player.slotsTime, player.needsTime = NOW - DAY, NOW - DAY
+        expect(Planner.NeedsReview(player, NOW), false)
+        player.needsTime = NOW - 45 * DAY
+        expect(Planner.NeedsReview(player, NOW), true)
+        player.needs = {}   -- nothing ticked: nothing that stopped counting
+        expect(Planner.NeedsReview(player, NOW), false)
+        player.slotsTime = NOW - 45 * DAY
+        expect(Planner.NeedsReview(player, NOW), true)
+    end)
+
+    ---------------------------------------------------------------------------
     -- Dungeons players still need
     ---------------------------------------------------------------------------
 

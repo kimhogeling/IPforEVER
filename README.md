@@ -20,6 +20,9 @@ the German window.
 - Click a time to see who is free then, and which dungeons those players need most.
 - A player counts for a dungeon only while their level fits it: someone who ticked Deadmines at level 18
   and is 40 now isn't counted. On their own page the dungeon shows in grey.
+- Free times and dungeons nobody changed for **30 days** don't count for **Everyone**: that player may have
+  stopped playing. Their page says so. On your own page, the **Still right** button makes yours count again
+  (or just change them).
 - Your times and dungeons are shared with the guild (see below). Everyone enters their own: on someone
   else's page you see their week and the dungeons they still need, as their own IPforEVER shared them, but
   you can't change them.

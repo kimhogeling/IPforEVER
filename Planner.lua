@@ -37,6 +37,29 @@ function Planner.InGuild(player)
 end
 
 ---------------------------------------------------------------------------
+-- Old free times and dungeons
+-- Someone who stopped playing months ago still has their week saved, and
+-- everyone passes it on. So for Everyone, free times and dungeons count only
+-- for KEEP after their player last changed them (like wishes, see Wishes.lua).
+---------------------------------------------------------------------------
+
+Planner.KEEP = 30 * 24 * 60 * 60   -- 30 days, in seconds
+
+-- True for a record shared (at "time") more than KEEP before "now", the
+-- realm's clock. No time (not shared yet) or no clock: not old.
+function Planner.IsOld(time, now)
+    return time ~= nil and now ~= nil and now - time > Planner.KEEP
+end
+
+-- True when a player's free times or dungeons stopped counting because they're
+-- old: time to look over them again. Nothing entered means nothing stopped counting.
+function Planner.NeedsReview(player, now)
+    local oldSlots = next(player.slots or {}) ~= nil and Planner.IsOld(player.slotsTime, now)
+    local oldNeeds = next(player.needs or {}) ~= nil and Planner.IsOld(player.needsTime, now)
+    return oldSlots or oldNeeds
+end
+
+---------------------------------------------------------------------------
 -- When players are free
 ---------------------------------------------------------------------------
 
@@ -61,10 +84,12 @@ function Planner.ToggleSlot(player, day, blockID)
 end
 
 -- The names of everyone in the guild who is free at that time, A to Z.
-function Planner.FreePlayers(players, day, blockID)
+-- With "now" (the realm's clock), old free times don't count (see IsOld).
+function Planner.FreePlayers(players, day, blockID, now)
     local names = {}
     for name, player in pairs(players) do
-        if Planner.InGuild(player) and Planner.IsFree(player, day, blockID) then
+        if Planner.InGuild(player) and Planner.IsFree(player, day, blockID)
+            and not Planner.IsOld(player.slotsTime, now) then
             table.insert(names, name)
         end
     end
@@ -74,12 +99,13 @@ end
 -- Every time at least one player is free, the busiest times first:
 --   { { day = 4, blockID = "evening", names = { "Anna", "Ben" } }, ... }
 -- Times with the same number of players stay in week order.
-function Planner.BestSlots(players, numDays, blocks)
+-- With "now", old free times don't count (see FreePlayers).
+function Planner.BestSlots(players, numDays, blocks, now)
     local slots = {}
     local weekOrder = {}
     for day = 1, numDays do
         for _, block in ipairs(blocks) do
-            local names = Planner.FreePlayers(players, day, block.id)
+            local names = Planner.FreePlayers(players, day, block.id, now)
             if #names > 0 then
                 local slot = { day = day, blockID = block.id, names = names }
                 table.insert(slots, slot)
@@ -118,14 +144,16 @@ end
 --   { { dungeon = <a dungeon>, names = { "Anna", "Ben" } }, ... }
 -- Only the players named in "names" count, and only while their level fits
 -- the dungeon: someone who ticked Deadmines at 18 and is 40 now won't come.
+-- With "now" (the realm's clock), old dungeon lists don't count (see IsOld).
 -- Dungeons nobody needs are left out.
-function Planner.RankDungeons(players, names, dungeons)
+function Planner.RankDungeons(players, names, dungeons, now)
     local ranked = {}
     for _, dungeon in ipairs(dungeons) do
         local needers = {}
         for _, name in ipairs(names) do
             local player = players[name]
-            if player and Planner.Needs(player, dungeon.id) and Planner.LevelFits(player.level, dungeon) then
+            if player and Planner.Needs(player, dungeon.id) and Planner.LevelFits(player.level, dungeon)
+                and not Planner.IsOld(player.needsTime, now) then
                 table.insert(needers, name)
             end
         end

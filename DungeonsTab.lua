@@ -6,7 +6,9 @@
 -- (Comm.lua). Everyone else's come from their own IPforEVER: you can look at
 -- them (their week, and only the dungeons they still need), not change them.
 -- For Everyone: the week counts who is free when; click a time to see who is
--- free then and what they still need.
+-- free then and what they still need. Free times and dungeons nobody changed
+-- for 30 days don't count there (Planner.IsOld): that player may have stopped
+-- playing. Your own page then asks if they're still right.
 
 local _, ns = ...
 local Planner = ns.Planner
@@ -90,7 +92,7 @@ local function ShowCellTooltip(cell)
     if UI.selectedName then
         return
     end
-    local names = Planner.FreePlayers(ns.db.players, cell.day, cell.blockID)
+    local names = Planner.FreePlayers(ns.db.players, cell.day, cell.blockID, GetServerTime())
     GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
     GameTooltip:SetText(SlotText(cell.day, cell.blockID))
     if #names == 0 then
@@ -146,6 +148,30 @@ info:SetPoint("TOPLEFT", RIGHT_X, INFO_Y)
 info:SetWidth(RIGHT_W)
 info:SetJustifyH("LEFT")
 info:SetMaxLines(2)   -- a long list of names ends in "..."; hover the time to see them all
+
+-- On your own page, when your times and dungeons got old: one click says
+-- they're still right. They get a new time, count again, and are shared.
+local STILL_RIGHT_W = 110
+local stillRight = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+stillRight:SetSize(STILL_RIGHT_W, 22)
+stillRight:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT_X + RIGHT_W, INFO_Y + 2)
+stillRight:SetText(L["Still right"])
+stillRight:Hide()
+stillRight:SetScript("OnClick", function()
+    local name = UI.selectedName
+    if not (name and ns.IsYours(name)) then
+        return
+    end
+    local player = ns.db.players[name]
+    -- Only what you entered: an empty list has nothing to keep counting.
+    if next(player.slots) ~= nil then
+        ns.Entered(name, "T")
+    end
+    if next(player.needs) ~= nil then
+        ns.Entered(name, "N")
+    end
+    ns.RefreshWindow()
+end)
 
 ---------------------------------------------------------------------------
 -- Bottom: the dungeons
@@ -246,7 +272,7 @@ local function RefreshGrid()
             end
             cell.border:Hide()
         else
-            local count = #Planner.FreePlayers(ns.db.players, cell.day, cell.blockID)
+            local count = #Planner.FreePlayers(ns.db.players, cell.day, cell.blockID, GetServerTime())
             local r, g, b = CountColor(count)
             cell.fill:SetColorTexture(r, g, b, 0.9)
             cell.text:SetText(count > 0 and tostring(count) or "")
@@ -260,13 +286,21 @@ end
 -- week, or where someone else's came from.
 local function PlayerInfoText(name)
     local player = ns.db.players[name]
+    local now = GetServerTime()
     if ns.IsYours(name) then
+        if Planner.NeedsReview(player, now) then
+            return L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]
+        end
         return L["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."]
     end
     local shared = math.max(player.slotsTime or 0, player.needsTime or 0)
     if shared > 0 then
         -- Shared by their own addon: how long ago they last changed it.
-        local age = Sharing.AgeText(GetServerTime() - shared, L)
+        local age = Sharing.AgeText(now - shared, L)
+        if Planner.IsOld(shared, now) then
+            return "|cff999999" .. string.format(L["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."],
+                UI.ShortName(name), age) .. "|r"
+        end
         return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age) .. "|r"
     end
     return string.format(L["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."],
@@ -274,21 +308,29 @@ local function PlayerInfoText(name)
 end
 
 local function RefreshInfo()
+    local now = GetServerTime()
+    -- The "Still right" button, only on your own page when your entries got old.
+    local review = ShowsYours() and Planner.NeedsReview(ns.db.players[UI.selectedName], now)
+    stillRight:SetShown(review)
+    info:SetWidth(review and RIGHT_W - STILL_RIGHT_W - 8 or RIGHT_W)
     if UI.selectedName then
         info:SetText(PlayerInfoText(UI.selectedName))
     elseif selectedSlot then
         local when = SlotText(selectedSlot.day, selectedSlot.blockID)
-        local names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID)
+        local names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID, now)
         if #names == 0 then
             info:SetText(string.format(L["%s: nobody is free."], when))
         else
             info:SetText(string.format(L["%s, %d free: %s"], when, #names, UI.NamesText(names)))
         end
     else
-        local best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1]
+        local best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS, now)[1]
         if best then
             info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."],
                 SlotText(best.day, best.blockID), #best.names))
+        elseif Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1] then
+            -- There are times, but all of them are old.
+            info:SetText(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."])
         else
             info:SetText(L["Nobody has shared times yet. Click your name on the left to enter yours."])
         end
@@ -361,7 +403,7 @@ local function RefreshDungeons()
         -- With a time picked, only the players free then count.
         local names
         if selectedSlot then
-            names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID)
+            names = Planner.FreePlayers(ns.db.players, selectedSlot.day, selectedSlot.blockID, GetServerTime())
             dungeonTitle:SetText(string.format(L["What the players free on %s still need"],
                 SlotText(selectedSlot.day, selectedSlot.blockID)))
         else
@@ -369,7 +411,7 @@ local function RefreshDungeons()
             dungeonTitle:SetText(L["What everyone still needs"])
         end
 
-        local ranked = Planner.RankDungeons(ns.db.players, names, dungeons)
+        local ranked = Planner.RankDungeons(ns.db.players, names, dungeons, GetServerTime())
         for i, entry in ipairs(ranked) do
             local row = GetDungeonRow(i)
             row:Show()

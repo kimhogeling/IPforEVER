@@ -89,6 +89,8 @@ end
 
 local function RunWindowTest(locale)
     local T = GAME_TEXTS[locale]
+    local START = 1796000000   -- the realm's clock when the test starts
+    local clock = START         -- moves on near the end, to see old free times stop counting
 
     -- The guild. Two players called Kim: only the one with your character ID is you.
     local roster = {
@@ -112,6 +114,7 @@ local function RunWindowTest(locale)
         },
         items = T.items,
         bags = { [MAGEROYAL] = 7 },
+        serverTime = function() return clock end,
     })
     local ns = game.ns
 
@@ -419,6 +422,37 @@ local function RunWindowTest(locale)
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000002\t785:3", "GUILD", "Ben")
     Check("Ben got his Linen Bag: your promise is dropped", mine.promises.Ben, nil)
     Check("... and that's shared, so everyone knows", mine.promisesTime, 1796000001)
+
+    -- A month later, nobody has changed their week: old free times and dungeons stop counting.
+    clock = START + 31 * 24 * 60 * 60
+    game.Click(game.Tab(1))
+    game.Click(EveryoneRow())
+    Check("A month later: your and Anna's Thursday evening don't count for Everyone any more",
+        FakeGame.Plain(Cell(4, "evening").text._text), "")
+    Check("... and the line under the week says nobody entered times lately",
+        Shows(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."]), true)
+    Look("Dungeons tab, Everyone, a month later")
+    game.Click(game.PlayerRow("Anna"))
+    Check("Anna's page says her week is old and not counted",
+        Shows(string.format(L["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."],
+            "Anna", string.format(L["%d days ago"], 31))), true)
+    Look("Dungeons tab, Anna, a month later")
+    local function StillRightButton()
+        return game.Find(function(o) return o._kind == "Button" and o._text == L["Still right"] end)
+    end
+    Check("Anna's page has no button to keep her times: only she can", StillRightButton():IsVisible(), false)
+    game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your page asks if your times and dungeons are still right",
+        tostring(Shows(L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]))
+        .. " " .. tostring(StillRightButton():IsVisible()), "true true")
+    Look("Dungeons tab, you, a month later")
+    game.Click(StillRightButton())
+    local mine = ns.db.players["Kim Surname"]
+    Check("\"Still right\" makes them fresh, to be shared again", mine.slotsTime .. " " .. mine.needsTime, clock .. " " .. clock)
+    Check("... and the question goes away", StillRightButton():IsVisible(), false)
+    Check("... and your week still has Thursday evening", mine.slots["4:evening"], true)
+    game.Click(EveryoneRow())
+    Check("Everyone counts your Thursday evening again", FakeGame.Plain(Cell(4, "evening").text._text), "1")
 
     local tooltip = {}
     game.minimapButton.OnTooltipShow({ AddLine = function(_, text) table.insert(tooltip, text) end })
