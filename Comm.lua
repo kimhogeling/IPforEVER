@@ -1,6 +1,6 @@
 -- Comm.lua
--- Sends and receives the guild's professions, free times, dungeons, wishes and
--- promises. The
+-- Sends and receives the guild's professions, free times, dungeons, wishes,
+-- promises, appointments and answers to them. The
 -- rules (what the messages look like, which data wins) are in Sharing.lua;
 -- this file talks to the game.
 --
@@ -82,8 +82,10 @@ function ns.StartSharing()
     -- What an older version let you enter by hand for others. Their own
     -- records arrive in a moment, as answers to the request below.
     Sharing.DropHandEntries(ns.db.players, ns.YourCharacters())
-    -- Your promises to wishes that closed while you were away (WishesTab.lua).
+    -- Your promises to wishes that closed while you were away (WishesTab.lua),
+    -- and your appointments and answers that are over (AppointmentsTab.lua).
     ns.WishesChanged()
+    ns.AppointmentsChanged()
     for _, kind in ipairs(Sharing.KIND_ORDER) do
         ns.ShareYours(kind, me, 5)
     end
@@ -139,6 +141,8 @@ local function OnMessage(text)
         if result == "stored" then
             if message.kind == "W" then
                 ns.WishesChanged()   -- maybe they got what you promised, or wish for something you have
+            elseif message.kind == "A" then
+                ns.AppointmentsChanged()   -- maybe a new one to tell you about, or one you answered is cancelled
             end
             ns.RefreshWindow()
         elseif result == "older" then

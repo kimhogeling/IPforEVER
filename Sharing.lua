@@ -11,6 +11,8 @@
 --   N  the dungeons a player still needs                     (needs, needsTime)
 --   W  what a player wishes for (see Wishes.lua)              (wishes, wishesTime)
 --   B  what a player promised to bring for others' wishes     (promises, promisesTime)
+--   A  the appointments a player planned (see Appointments.lua) (appointments, appointmentsTime)
+--   S  a player's answers to appointments: tank, healer, ...   (signups, signupsTime)
 --
 -- How it works:
 --   * Each player's own game reads their professions (Data.lua) and shares
@@ -38,6 +40,11 @@
 --                                            "W	Ben Jones	1796000000	785:20,5631:5"
 --   B <name> <time> <wisher>:<item>;...      what a player promised to bring, to whom:
 --                                            "B	Anna Smith	1796000000	Ben Jones:5631"
+--   A <name> <time> <start>:d<dungeon>;...   a player's appointments: when they start, and a
+--                   <start>:t<title>;...     dungeon (Group Finder ID) or a title of their own:
+--                                            "A	Anna Smith	1796000000	1796050800:d799;1796137200:tGuild outing"
+--   S <name> <time> <planner>:<start>:<answer>;...   a player's answers (T tank, H healer, D damage,
+--                                            M maybe, N no): "S	Ben Jones	1796000000	Anna Smith:1796050800:T"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
 
@@ -274,6 +281,95 @@ local function ReadPromises(text)
     return promises
 end
 
+-- The most appointments one player can have planned, and answers one player
+-- can give (the same as in Appointments.lua), and the longest title, in bytes.
+local MAX_PLANNED, MAX_SIGNUPS, MAX_TITLE = 3, 4, 40
+
+-- { [1796137200] = { title = "Guild outing" }, [1796050800] = { dungeon = 799 } }
+--   -> "1796050800:d799;1796137200:tGuild outing", soonest first.
+local function AppointmentsText(appointments)
+    local starts = {}
+    for start in pairs(appointments or {}) do
+        table.insert(starts, start)
+    end
+    table.sort(starts)
+    local parts = {}
+    for _, start in ipairs(starts) do
+        local what = appointments[start]
+        if what.dungeon then
+            table.insert(parts, start .. ":d" .. what.dungeon)
+        else
+            table.insert(parts, start .. ":t" .. what.title)
+        end
+    end
+    return table.concat(parts, ";")
+end
+
+-- "1796050800:d799;1796137200:tGuild outing" -> { [1796050800] = { dungeon = 799 }, ... }
+-- A title must be short, and free of the game's codes ("|") and line breaks.
+local function ReadAppointments(text)
+    local appointments = {}
+    local parts = Split(text, ";")
+    if #parts > MAX_PLANNED then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local startText, dungeonText = part:match("^(%d+):d(%d+)$")
+        local titleStart, title = part:match("^(%d+):t(.+)$")
+        local start = WholeNumber(startText or titleStart)
+        local dungeon = WholeNumber(dungeonText)
+        if start and dungeon then
+            appointments[start] = { dungeon = dungeon }
+        elseif start and title and #title <= MAX_TITLE and not title:find("[|\t\r\n]") then
+            appointments[start] = { title = title }
+        else
+            return nil
+        end
+    end
+    return appointments
+end
+
+-- { ["Anna Smith"] = { [1796050800] = "H" } } -> "Anna Smith:1796050800:H":
+-- by planner A to Z, then by start time.
+local function SignupsText(signups)
+    local organizers = {}
+    for organizer in pairs(signups or {}) do
+        table.insert(organizers, organizer)
+    end
+    table.sort(organizers, NameLess)
+    local parts = {}
+    for _, organizer in ipairs(organizers) do
+        local starts = {}
+        for start in pairs(signups[organizer]) do
+            table.insert(starts, start)
+        end
+        table.sort(starts)
+        for _, start in ipairs(starts) do
+            table.insert(parts, organizer .. ":" .. start .. ":" .. signups[organizer][start])
+        end
+    end
+    return table.concat(parts, ";")
+end
+
+-- "Anna Smith:1796050800:H;..." -> { ["Anna Smith"] = { [1796050800] = "H" } }
+local function ReadSignups(text)
+    local signups = {}
+    local parts = Split(text, ";")
+    if #parts > MAX_SIGNUPS then
+        return nil
+    end
+    for _, part in ipairs(parts) do
+        local organizer, startText, answer = part:match("^(.+):(%d+):([THDMN])$")
+        local start = WholeNumber(startText)
+        if not (organizer and start) then
+            return nil
+        end
+        signups[organizer] = signups[organizer] or {}
+        signups[organizer][start] = answer
+    end
+    return signups
+end
+
 -- Where each kind lives in a saved player, and how it's written.
 -- fromGame: your own game reads it, so nobody else can tell you yours.
 local KINDS = {
@@ -282,10 +378,12 @@ local KINDS = {
     N = { data = "needs",       time = "needsTime",       Text = NeedsText,       Read = ReadNeeds },
     W = { data = "wishes",      time = "wishesTime",      Text = WishesText,      Read = ReadWishes },
     B = { data = "promises",    time = "promisesTime",    Text = PromisesText,    Read = ReadPromises },
+    A = { data = "appointments", time = "appointmentsTime", Text = AppointmentsText, Read = ReadAppointments },
+    S = { data = "signups",     time = "signupsTime",     Text = SignupsText,     Read = ReadSignups },
 }
-local KIND_ORDER = { "P", "T", "N", "W", "B" }
+local KIND_ORDER = { "P", "T", "N", "W", "B", "A", "S" }
 
--- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B" }.
+-- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B", "A", "S" }.
 Sharing.KIND_ORDER = KIND_ORDER
 
 ---------------------------------------------------------------------------

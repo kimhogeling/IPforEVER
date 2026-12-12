@@ -14,10 +14,10 @@ that a beginner can follow.
 
 Files load in the order `IPforEVER.toc` lists them, and share one table: `local _, ns = ...`.
 
-- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua`. Each ends with
+- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua`, `Appointments.lua`. Each ends with
   `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
 - **Game side:** `Data.lua` (saved data, roster, reading the game: professions, items, recipes), `UI.lua`
-  (window, player list, tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `WishesTab.lua`, `Comm.lua` (addon
+  (window, player list, tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `WishesTab.lua`, `AppointmentsTab.lua`, `Comm.lua` (addon
   messages), `Main.lua` (events, minimap button, `/ip` commands).
 - **Tests:** `Tests/Harness.lua` and one `Tests/<Name>Tests.lua` per logic file (in the TOC, for `/ip test`);
   not in the TOC: `Tests/run.lua`, `Tests/FakeGame.lua` (a fake WoW), and the two tests that run the whole
@@ -88,6 +88,9 @@ docs don't always apply.
 - **Script handlers get more than the frame.** Never pass a widget method as a handler
   (`SetScript("OnEditFocusGained", box.HighlightText)`): the extra values land in its optional arguments.
   Write `function(self) self:HighlightText() end`. That broke 0.6.1 with a Lua error.
+- **Dates:** the game has `date()` and `time()` (plain Lua's `os.date` and `os.time`, in the player's computer
+  time), not `os`. Logic files take them as arguments (see `Appointments.At`); compare them with
+  `GetServerTime()`, which is the same kind of number.
 - **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
 - **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
   directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
@@ -98,7 +101,7 @@ docs don't always apply.
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime` and `promisesTime` set means "from the player
+- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime`, `promisesTime`, `appointmentsTime` and `signupsTime` set means "from the player
   themselves, shareable"; nil means not shared.
 - **Each player enters only their own data** (since 0.7): the window changes nothing of anyone but your own
   characters (`ns.IsYours`). Everyone else's comes from their own IPforEVER. Keep it that way. Hand entries
@@ -111,8 +114,8 @@ docs don't always apply.
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Five kinds of records (`P` professions, `T` free times, `N` dungeons still needed, `W` wishes, `B`
-  promises to bring a wish) and the request `R`.
+- Seven kinds of records (`P` professions, `T` free times, `N` dungeons still needed, `W` wishes, `B`
+  promises to bring a wish, `A` appointments, `S` answers to appointments) and the request `R`.
   Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
   in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
 - Every message is 255 characters or less.

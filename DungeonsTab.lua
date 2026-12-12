@@ -183,6 +183,29 @@ dungeonTitle:SetWidth(RIGHT_W)
 dungeonTitle:SetJustifyH("LEFT")
 dungeonTitle:SetWordWrap(false)
 
+-- With a time picked in the Everyone view: plan an appointment then, for the
+-- dungeon the players free then need most (AppointmentsTab.lua).
+local PLAN_W = 120
+local topDungeonID = nil   -- the first dungeon in the list, filled in by RefreshDungeons
+local planButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+planButton:SetSize(PLAN_W, 20)
+planButton:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT_X + RIGHT_W, DUNGEON_TITLE_Y + 3)
+planButton:SetText(L["Plan this time"])
+planButton:Hide()
+planButton:SetScript("OnClick", function()
+    if not selectedSlot then
+        return
+    end
+    local hour = 18
+    for _, block in ipairs(ns.BLOCKS) do
+        if block.id == selectedSlot.blockID then
+            hour = block.hour
+        end
+    end
+    local start = ns.Appointments.NextStart(GetServerTime(), selectedSlot.day, hour, date, time)
+    ns.StartPlanning(start, topDungeonID)
+end)
+
 local dungeonScroll, dungeonContent = UI.CreateScrollArea(page, RIGHT_X, DUNGEON_Y, DUNGEON_W, WINDOW_H + DUNGEON_Y - 16)
 
 local dungeonEmpty = dungeonContent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
@@ -412,6 +435,7 @@ local function RefreshDungeons()
         end
 
         local ranked = Planner.RankDungeons(ns.db.players, names, dungeons, GetServerTime())
+        topDungeonID = ranked[1] and ranked[1].dungeon.id
         for i, entry in ipairs(ranked) do
             local row = GetDungeonRow(i)
             row:Show()
@@ -455,4 +479,7 @@ function page:Refresh()
     RefreshGrid()
     RefreshInfo()
     RefreshDungeons()
+    local canPlan = UI.selectedName == nil and selectedSlot ~= nil and ns.OwnPlayerKey() ~= nil
+    planButton:SetShown(canPlan)
+    dungeonTitle:SetWidth(canPlan and RIGHT_W - PLAN_W - 8 or RIGHT_W)
 end

@@ -327,6 +327,8 @@ function FakeGame.New(options)
     ---------------------------------------------------------------- time and addon messages
     env.GetTime = Now
     env.GetServerTime = options.serverTime or function() return 1796000000 end
+    -- The game's date() and time() are plain Lua's os.date and os.time, in your computer's time.
+    env.date, env.time = os.date, os.time
     env.C_Timer = {
         NewTicker = function(interval, fn)
             table.insert(game.tickers, { interval = interval, fn = fn, due = Now() + interval })

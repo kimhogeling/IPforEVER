@@ -204,6 +204,82 @@ local function DefineTests(Sharing, test, expect)
         expect(players.Ben.promises, { Anna = { [785] = true } })
     end)
 
+    ---------------------------------------------------------------------------
+    -- Appointments (A) and answers to them (S)
+    ---------------------------------------------------------------------------
+
+    test("Encode A writes a player's appointments: when, and a dungeon or a title, soonest first", function()
+        local player = { appointments = { [1796137200] = { title = "Guild outing" }, [1796050800] = { dungeon = 799 } },
+                         appointmentsTime = 1796000000 }
+        expect(Sharing.Encode("A", "Anna Smith", player),
+            "A\tAnna Smith\t1796000000\t1796050800:d799;1796137200:tGuild outing")
+    end)
+
+    test("Encode S writes a player's answers: whose appointment, when, and the answer", function()
+        local player = { signups = { ["Ben Jones"] = { [1796137200] = "M" },
+                                     ["Anna Smith"] = { [1796137200] = "N", [1796050800] = "H" } },
+                         signupsTime = 1796000000 }
+        expect(Sharing.Encode("S", "Halsin Pierog", player),
+            "S\tHalsin Pierog\t1796000000\tAnna Smith:1796050800:H;Anna Smith:1796137200:N;Ben Jones:1796137200:M")
+    end)
+
+    test("Shared appointments and answers read back the same", function()
+        local player = { appointments = { [1796050800] = { dungeon = 799 }, [1796137200] = { title = "Ausflug: Gnomeregan" } },
+                         appointmentsTime = 300,
+                         signups = { ["Anna Smith"] = { [1796050800] = "T" } }, signupsTime = 400 }
+        expect(Sharing.Decode(Sharing.Encode("A", "Anna", player)),
+            { kind = "A", owner = "Anna", time = 300, data = player.appointments })
+        expect(Sharing.Decode(Sharing.Encode("S", "Anna", player)),
+            { kind = "S", owner = "Anna", time = 400, data = player.signups })
+        expect(Sharing.Decode("A\tAnna\t300\t"), { kind = "A", owner = "Anna", time = 300, data = {} })
+        expect(Sharing.Decode("S\tAnna\t300\t"), { kind = "S", owner = "Anna", time = 300, data = {} })
+    end)
+
+    test("Every appointment and answer allowed fits in one message each, even with long names and titles", function()
+        local appointments, signups = {}, {}
+        for i = 1, 3 do    -- Appointments.MAX_PLANNED, each with the longest title (40 bytes)
+            appointments[1796000000 + i] = { title = string.rep("ü", 20) }
+        end
+        for i = 1, 4 do    -- Appointments.MAX_SIGNUPS, each to someone with a long name
+            signups["Isabella Vonkastilien-Realm " .. i] = { [1796000000 + i] = "D" }
+        end
+        local player = { appointments = appointments, appointmentsTime = 1796000000,
+                         signups = signups, signupsTime = 1796000000 }
+        local name = "Isabella Vonkastilien-Some Realm"
+        expect(#Sharing.Encode("A", name, player) <= 255, true)
+        expect(#Sharing.Encode("S", name, player) <= 255, true)
+    end)
+
+    test("Decode turns away broken appointments and answers", function()
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800"), nil)              -- no dungeon or title
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800:d"), nil)            -- the dungeon is missing
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800:dx"), nil)           -- the dungeon isn't a number
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800:t"), nil)            -- an empty title
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800:t|cffff0000Red"), nil)   -- a game code in the title
+        expect(Sharing.Decode("A\tAnna\t100\t1796050800:t" .. string.rep("x", 41)), nil)   -- too long a title
+        expect(Sharing.Decode("A\tAnna\t100\tsoon:d799"), nil)               -- the time isn't a number
+        expect(Sharing.Decode("A\tAnna\t100\t1:d799;2:d799;3:d799;4:d799"), nil)   -- more than allowed
+        expect(Sharing.Decode("S\tBen\t100\tAnna:1796050800:X"), nil)       -- an answer that doesn't exist
+        expect(Sharing.Decode("S\tBen\t100\tAnna:1796050800"), nil)         -- no answer
+        expect(Sharing.Decode("S\tBen\t100\t:1796050800:T"), nil)           -- whose is missing
+        local many = {}
+        for i = 1, 5 do table.insert(many, "Anna:" .. i .. ":D") end
+        expect(Sharing.Decode("S\tBen\t100\t" .. table.concat(many, ";")), nil)   -- more answers than allowed
+    end)
+
+    test("Apply takes in appointments and answers like the other kinds", function()
+        local players = { Ben = { slots = {}, needs = {} } }
+        expect(Sharing.Apply(players, { kind = "A", owner = "Ben", time = 100, data = { [500] = { dungeon = 799 } } }, "Me", NOW), "stored")
+        expect(players.Ben.appointments, { [500] = { dungeon = 799 } })
+        expect(players.Ben.appointmentsTime, 100)
+        expect(Sharing.Apply(players, { kind = "S", owner = "Ben", time = 100, data = { Anna = { [500] = "T" } } }, "Me", NOW), "stored")
+        expect(players.Ben.signups, { Anna = { [500] = "T" } })
+    end)
+
+    test("The kinds are shared in this order, the new ones last", function()
+        expect(Sharing.KIND_ORDER, { "P", "T", "N", "W", "B", "A", "S" })
+    end)
+
     test("A record too long for one message isn't sent at all (the game would refuse it)", function()
         local needs = {}
         for id = 1000, 1060 do

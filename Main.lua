@@ -112,6 +112,7 @@ SlashCmdList["IPFOREVER"] = function(msg)
             { ns.Professions, ns.DefineProfessionsTests },
             { ns.Sharing, ns.DefineSharingTests },
             { ns.Wishes, ns.DefineWishesTests },
+            { ns.Appointments, ns.DefineAppointmentsTests },
         }, ns.Say)
     else
         ns.Say(L["Commands:"])

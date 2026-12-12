@@ -423,6 +423,113 @@ local function RunWindowTest(locale)
     Check("Ben got his Linen Bag: your promise is dropped", mine.promises.Ben, nil)
     Check("... and that's shared, so everyone knows", mine.promisesTime, 1796000001)
 
+    -- Appointments.
+    local Appointments = ns.Appointments
+    local function ButtonWithText(text, parent)
+        return game.Find(function(o)
+            return o._kind == "Button" and o._text == text and o:IsVisible() and (not parent or rawget(o, "row") == parent)
+        end)
+    end
+    local function AppointmentRow(organizer, start)
+        return game.Find(function(o)
+            local appointment = rawget(o, "appointment")
+            return appointment and appointment.organizer == organizer and appointment.start == start and o:IsVisible()
+        end)
+    end
+    local function AnswerButton(row, answer)
+        return row.answerButtons[answer]
+    end
+    game.Click(game.Tab(4))
+    game.Click(EveryoneRow())
+    Check("The Appointments tab opens", game.selectedTab, 4)
+    Check("Nothing planned yet: it says how to plan",
+        Shows(L["Nothing planned yet. To plan a dungeon run or a meetup, click your name on the left."]), true)
+    Look("Appointments tab, Everyone, nothing planned")
+    local titleBox = game.env.IPforEVERAppointmentTitle
+    Check("Everyone's page has no form to plan", titleBox:IsVisible(), false)
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    Check("Your page has the form to plan: tomorrow 19:00, a title of your own",
+        tostring(Shows(L["Tomorrow"])) .. " " .. tostring(Shows("19:00")) .. " " .. tostring(titleBox:IsVisible()), "true true true")
+    Look("Appointments tab, you, the form")
+    game.printed = {}
+    game.Click(ButtonWithText(L["Plan"]))
+    Check("Planning without a title says what's missing",
+        Has(game.printed, L["Pick a dungeon with the arrows, or type a title."]), true)
+    titleBox:SetText("Guild outing")
+    game.Click(ButtonWithText(L["Plan"]))
+    local mine = ns.db.players["Kim Surname"]
+    local outing = Appointments.At(clock, 1, 19, 0, os.date, os.time)
+    Check("\"Plan\" plans it, shared with the guild",
+        tostring(mine.appointments[outing] and mine.appointments[outing].title) .. " " .. tostring(mine.appointmentsTime),
+        "Guild outing " .. clock)
+    Check("... and it shows on your page, with a button to cancel it",
+        tostring(AppointmentRow("Kim Surname", outing) ~= nil) .. " "
+        .. tostring(ButtonWithText(L["Cancel"], AppointmentRow("Kim Surname", outing)) ~= nil), "true true")
+    Check("... and the title box is empty again", titleBox:GetText(), "")
+    Look("Appointments tab, you, one planned")
+
+    -- Anna plans the Deadmines in two days.
+    local deadmines = START + 2 * 86400
+    game.printed = {}
+    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "A\tAnna\t" .. START .. "\t" .. deadmines .. ":d799", "GUILD", "Anna")
+    Check("Chat tells you about Anna's new appointment", Has(game.printed, string.format(
+        L["New appointment: %s, %s, planned by %s. Open /ip to answer."], ns.WhenText(deadmines), T.Deadmines, "Anna")), true)
+    Look("Chat about a new appointment", game.printed)
+    game.Click(EveryoneRow())
+    Check("Everyone: both appointments, soonest first",
+        tostring(AppointmentRow("Kim Surname", outing) ~= nil) .. " " .. tostring(AppointmentRow("Anna", deadmines) ~= nil),
+        "true true")
+    local row = AppointmentRow("Anna", deadmines)
+    Check("... and Anna's has no cancel button for you", ButtonWithText(L["Cancel"], row), nil)
+    game.Click(AnswerButton(row, "H"))
+    Check("\"Healer\" signs you up as healer, shared with the guild",
+        tostring(Appointments.AnswerOf(mine, "Anna", deadmines)) .. " " .. tostring(mine.signupsTime), "H " .. clock)
+    Check("... and the appointment says so", Shows(string.format(L["You: %s"], L["Healer"])), true)
+    Check("... and counts you", Shows(string.format(L["Tank %d, Healer %d, Damage %d, Maybe %d"], 0, 1, 0, 0)), true)
+    game.Hover(AppointmentRow("Anna", deadmines))
+    Check("Hovering it lists who answered what", Has(game.tooltip, string.format(L["%s: %s"], L["Healer"], "Kim Surname")), true)
+    Look("Tooltip of Anna's appointment", game.tooltip)
+    Look("Appointments tab, Everyone, signed up")
+    game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "H"))
+    Check("Clicking \"Healer\" again takes it back", Appointments.AnswerOf(mine, "Anna", deadmines), nil)
+    game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "D"))
+    Check("Then \"Damage\"", Appointments.AnswerOf(mine, "Anna", deadmines), "D")
+
+    game.Click(game.PlayerRow("Anna"))
+    Check("Anna's page: what she planned", AppointmentRow("Anna", deadmines) ~= nil, true)
+    Look("Appointments tab, Anna")
+
+    game.Click(game.PlayerRow("Kim Surname"))
+    local cancel = ButtonWithText(L["Cancel"], AppointmentRow("Kim Surname", outing))
+    game.Click(cancel)
+    Check("Cancel asks first", tostring(cancel._text == L["Really cancel?"]) .. " " .. tostring(mine.appointments[outing] ~= nil),
+        "true true")
+    game.Click(cancel)
+    Check("... and the second click cancels it", mine.appointments[outing], nil)
+    Check("Your page still shows Anna's, you're coming", AppointmentRow("Anna", deadmines) ~= nil, true)
+
+    -- From the Dungeons tab: pick a time in the week, then "Plan this time".
+    game.Click(game.Tab(1))
+    game.Click(EveryoneRow())
+    game.Click(Cell(4, "evening"))
+    Look("Dungeons tab, Everyone, a time picked, with the plan button")
+    game.Click(ButtonWithText(L["Plan this time"]))
+    local thursday = Appointments.NextStart(clock, 4, 18, os.date, os.time)
+    Check("\"Plan this time\" opens your Appointments page, set to the next Thursday 18:00",
+        game.selectedTab .. " " .. tostring(ns.UI.selectedName) .. " " .. tostring(Shows("18:00")), "4 Kim Surname true")
+    Look("Appointments tab, planning from the week")
+
+    -- Ten minutes before Anna's run, the reminder.
+    clock = deadmines - 10 * 60
+    game.printed = {}
+    for _, ticker in ipairs(game.tickers) do ticker.fn() end
+    Check("Ten minutes before, chat reminds you", Has(game.printed, string.format(L["In %d minutes: %s, planned by %s. %s."],
+        10, T.Deadmines, "Anna", string.format(L["Tank %d, Healer %d, Damage %d, Maybe %d"], 0, 0, 1, 0))), true)
+    for _, ticker in ipairs(game.tickers) do ticker.fn() end
+    Check("... once", #game.printed, 1)
+    Look("Chat reminder", game.printed)
+
     -- A month later, nobody has changed their week: old free times and dungeons stop counting.
     clock = START + 31 * 24 * 60 * 60
     game.Click(game.Tab(1))

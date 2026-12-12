@@ -17,6 +17,7 @@ local Planner = dofile(folder .. "Planner.lua")
 local Professions = dofile(folder .. "Professions.lua")
 local Sharing = dofile(folder .. "Sharing.lua")
 local Wishes = dofile(folder .. "Wishes.lua")
+local Appointments = dofile(folder .. "Appointments.lua")
 local RunTests = dofile(folder .. "Tests/Harness.lua")
 
 -- Every text the addon shows: each L["..."] in the files the .toc loads
@@ -46,5 +47,6 @@ local _, failed = RunTests({
     { Professions, dofile(folder .. "Tests/ProfessionsTests.lua") },
     { Sharing, dofile(folder .. "Tests/SharingTests.lua") },
     { Wishes, dofile(folder .. "Tests/WishesTests.lua") },
+    { Appointments, dofile(folder .. "Tests/AppointmentsTests.lua") },
 }, print)
 os.exit(failed == 0 and 0 or 1)

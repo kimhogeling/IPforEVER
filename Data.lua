@@ -14,10 +14,11 @@ local L = ns.L
 -- The weekly grid: days across, time blocks down.
 -- Change the labels to suit your guild. Keep the ids: they are what gets saved.
 ns.DAYS = { L["Mon"], L["Tue"], L["Wed"], L["Thu"], L["Fri"], L["Sat"], L["Sun"] }
+-- hour: when the block starts, for an appointment planned from the grid (AppointmentsTab.lua).
 ns.BLOCKS = {
-    { id = "afternoon", label = "14-18" },
-    { id = "evening",   label = "18-21" },
-    { id = "late",      label = "21-24" },
+    { id = "afternoon", label = "14-18", hour = 14 },
+    { id = "evening",   label = "18-21", hour = 18 },
+    { id = "late",      label = "21-24", hour = 21 },
 }
 
 -- The label of a time block, by its id.

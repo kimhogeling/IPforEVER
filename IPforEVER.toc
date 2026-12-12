@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: IPforEVER
-## Notes: Our guild addon: plan dungeon runs together, see who has which profession, and wish for things.
-## Notes-deDE: Unser Gilden-Addon: Dungeons gemeinsam planen, sehen, wer welchen Beruf hat, und sich etwas wünschen.
+## Notes: Our guild addon: plan dungeon runs together, see who has which profession, wish for things, and meet up.
+## Notes-deDE: Unser Gilden-Addon: Dungeons gemeinsam planen, sehen, wer welchen Beruf hat, sich etwas wünschen und sich verabreden.
 ## Version: 0.7.2
 ## SavedVariables: IPforEVERDB
 
@@ -17,12 +17,14 @@ Planner.lua
 Professions.lua
 Sharing.lua
 Wishes.lua
+Appointments.lua
 Tests/Harness.lua
 Tests/LocaleTests.lua
 Tests/PlannerTests.lua
 Tests/ProfessionsTests.lua
 Tests/SharingTests.lua
 Tests/WishesTests.lua
+Tests/AppointmentsTests.lua
 
 # The game side: saved data, the window and its tabs, sharing with the guild,
 # then startup and commands.
@@ -31,5 +33,6 @@ UI.lua
 DungeonsTab.lua
 ProfessionsTab.lua
 WishesTab.lua
+AppointmentsTab.lua
 Comm.lua
 Main.lua

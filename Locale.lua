@@ -140,6 +140,51 @@ Locale.TRANSLATIONS.deDE = {
     ["... and %d more you could help with. Open /ip to see them."] =
         "... und %d weitere, bei denen du helfen kannst. Öffne /ip, um sie zu sehen.",
 
+    -- Appointments tab (AppointmentsTab.lua, and the button on the Dungeons tab)
+    ["Appointments"] = "Termine",
+    ["What's planned"] = "Was geplant ist",
+    ["Your appointments"] = "Deine Termine",
+    ["%s's appointments"] = "Termine von %s",
+    ["Nothing planned yet. To plan a dungeon run or a meetup, click your name on the left."] =
+        "Noch ist nichts geplant. Um einen Dungeon-Run oder ein Treffen zu planen, klicke links auf deinen Namen.",
+    ["Answer with the buttons under an appointment; click your answer again to take it back. To plan one, click your name on the left."] =
+        "Antworte mit den Knöpfen unter einem Termin; noch einmal klicken nimmt die Antwort zurück. Um selbst einen zu planen, klicke links auf deinen Namen.",
+    ["Plan a dungeon run or a meetup: pick the day and time, then a dungeon or a title of your own. Guild members with IPforEVER see it. Below: what you planned, and what you're coming to."] =
+        "Plane einen Dungeon-Run oder ein Treffen: Wähle Tag und Uhrzeit, dann einen Dungeon oder einen eigenen Titel. Gildenmitglieder mit IPforEVER sehen ihn. Darunter: was du geplant hast und wo du dabei bist.",
+    ["%s hasn't planned anything, and isn't coming to anything yet."] = "%s hat noch nichts geplant und ist noch nirgends dabei.",
+    ["What %s planned, and what they're coming to."] = "Was %s geplant oder zugesagt hat.",
+    ["When:"] = "Wann:",
+    ["What:"] = "Was:",
+    ["Title:"] = "Titel:",
+    ["Plan"] = "Planen",
+    ["Plan this time"] = "Termin planen",
+    ["Today"] = "Heute",
+    ["Tomorrow"] = "Morgen",
+    ["a dungeon"] = "ein Dungeon",
+    ["planned by %s"] = "geplant von %s",
+    ["Tank"] = "Tank",
+    ["Healer"] = "Heiler",
+    ["Damage"] = "Schaden",
+    ["Maybe"] = "Vielleicht",
+    ["No"] = "Nein",
+    ["Tank %d, Healer %d, Damage %d, Maybe %d"] = "Tank %d, Heiler %d, Schaden %d, Vielleicht %d",
+    ["You: %s"] = "Du: %s",
+    ["%s: %s"] = "%s: %s",
+    ["Cancel"] = "Streichen",
+    ["Really cancel?"] = "Wirklich streichen?",
+    ["Pick a dungeon with the arrows, or type a title."] = "Wähle mit den Pfeilen einen Dungeon oder gib einen Titel ein.",
+    ["That time is over already. Pick a later one."] = "Diese Zeit ist schon vorbei. Wähle eine spätere.",
+    ["You can plan up to two weeks ahead."] = "Du kannst bis zu zwei Wochen im Voraus planen.",
+    ["You have an appointment at that time already."] = "Zu dieser Zeit hast du schon einen Termin.",
+    ["You have %d appointments planned already. Cancel one first."] =
+        "Du hast schon %d Termine geplant. Streiche erst einen.",
+    ["You have answered %d appointments already. Take an answer back first."] =
+        "Du hast schon %d Termine beantwortet. Nimm erst eine Antwort zurück.",
+    ["New appointment: %s, %s, planned by %s. Open /ip to answer."] =
+        "Neuer Termin: %s, %s, geplant von %s. Öffne /ip, um zu antworten.",
+    ["Today at %s: %s, planned by %s. %s."] = "Heute um %s: %s, geplant von %s. %s.",
+    ["In %d minutes: %s, planned by %s. %s."] = "In %d Minuten: %s, geplant von %s. %s.",
+
     -- How long ago (Sharing.lua). No dot after Min/Std: the sentence around them ends with one.
     ["just now"] = "gerade eben",
     ["%d min ago"] = "vor %d Min",

@@ -1,12 +1,12 @@
 -- UI.lua
 -- The window: players on the left, and tabs along the bottom (Dungeons,
--- Professions, Wishes) that change what the right-hand side shows.
+-- Professions, Wishes, Appointments) that change what the right-hand side shows.
 --
 -- Click a player to see what they shared; on your own name, you fill in yours.
 -- Click "Everyone" to see the whole guild at once.
 --
 -- Each tab's page lives in its own file (DungeonsTab.lua, ProfessionsTab.lua,
--- WishesTab.lua) and uses the helpers in ns.UI below.
+-- WishesTab.lua, AppointmentsTab.lua) and uses the helpers in ns.UI below.
 
 local _, ns = ...
 local Planner = ns.Planner
@@ -186,6 +186,7 @@ function UI.CreatePage(label)
     local page = CreateFrame("Frame", nil, window)
     page:SetAllPoints()
     page:Hide()
+    page.index = index   -- for UI.ShowPage(page.index)
 
     -- Blizzard's tab functions find the tabs by name: <window name>Tab1, Tab2, ...
     local tab = CreateFrame("Button", "IPforEVERWindowTab" .. index, window, "PanelTabButtonTemplate")

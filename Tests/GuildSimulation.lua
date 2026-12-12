@@ -3,9 +3,9 @@
 -- by a fake guild channel. It plays out a few evenings (who is online when,
 -- skill-ups, free times entered in the window, an alt, a new computer, made-up
 -- messages, German and French game clients, a wish, hand entries from before
--- 0.7) and checks that everyone
--- ends up with the right professions, free times, dungeons, wishes and
--- promises, without ever sending too fast.
+-- 0.7, an appointment) and checks that everyone
+-- ends up with the right professions, free times, dungeons, wishes,
+-- promises, appointments and answers, without ever sending too fast.
 --
 -- Run it on your Mac (like the tests, it needs Lua: brew install lua):
 --
@@ -254,6 +254,42 @@ local function WishRow(game, wisher, id)
     end)
 end
 
+-- In a game's window: opens the Appointments tab and picks a player on the left (nil: Everyone).
+local function ShowAppointments(game, name)
+    if not game.env.IPforEVERWindow:IsShown() then
+        game.ns.ToggleWindow()
+    end
+    game.Click(game.Tab(4))
+    if name then
+        game.Click(game.PlayerRow(name))
+    else
+        game.Click(game.Find(function(o)
+            local text = rawget(o, "text")
+            return rawget(o, "playerName") == nil and text and FakeGame.Plain(text._text) == game.ns.L["Everyone"]
+        end))
+    end
+end
+
+-- The title of the appointment "organizer" planned at "start", as "game" knows it (nil: none).
+local function Appointment(game, organizer, start)
+    local player = game.ns.db.players[organizer]
+    local what = player and player.appointments and player.appointments[start]
+    return what and what.title
+end
+
+-- What "game" knows "name" answered to that appointment: "T", "H", ... or nil.
+local function Answered(game, name, organizer, start)
+    return game.ns.Appointments.AnswerOf(game.ns.db.players[name], organizer, start)
+end
+
+-- An appointment's row in a game's Appointments tab.
+local function AppointmentRow(game, organizer, start)
+    return game.Find(function(o)
+        local appointment = rawget(o, "appointment")
+        return appointment and appointment.organizer == organizer and appointment.start == start and o:IsVisible()
+    end)
+end
+
 ---------------------------------------------------------------------------
 -- The evenings
 ---------------------------------------------------------------------------
@@ -499,6 +535,39 @@ Run(30)
 for _, line in ipairs(Told(ben, "wishes for")) do print("   " .. FakeGame.Plain(line)) end
 Check("His game remembers Chloe's wish, and that he has some",
     #Told(ben, "Chloe Martin wishes for [Rage Potion] x1: you have 3."), 1)
+
+print("Evening 7: Anna plans a run for tomorrow; Ben, online, signs up as tank")
+LogIn(anna)
+Run(30)
+ShowAppointments(anna, "Anna Smith")
+anna.env.IPforEVERAppointmentTitle:SetText("Deadmines with the guild")
+anna.PressEnter(anna.env.IPforEVERAppointmentTitle)   -- the form starts at tomorrow 19:00
+local run = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
+Check("Anna planned it", Appointment(anna, "Anna Smith", run), "Deadmines with the guild")
+Run(40)
+Check("Ben got Anna's appointment", Appointment(ben, "Anna Smith", run), "Deadmines with the guild")
+for _, line in ipairs(Told(ben, "New appointment")) do print("   " .. FakeGame.Plain(line)) end
+Check("... and his game told him about it", #Told(ben, "New appointment"), 1)
+ShowAppointments(ben, nil)
+ben.Click(AppointmentRow(ben, "Anna Smith", run).answerButtons.T)
+Run(40)
+Check("Anna's game knows Ben comes as tank", Answered(anna, "Ben Jones", "Anna Smith", run), "T")
+
+print("Halsin logs in later: he gets the appointment and Ben's answer from the others")
+LogIn(halsin)
+Run(90)
+Check("Halsin got Anna's appointment", Appointment(halsin, "Anna Smith", run), "Deadmines with the guild")
+Check("... and that Ben comes as tank", Answered(halsin, "Ben Jones", "Anna Smith", run), "T")
+
+print("Anna cancels it: Ben's answer goes by itself, everywhere")
+ShowAppointments(anna, "Anna Smith")
+local cancel = AppointmentRow(anna, "Anna Smith", run).cancel
+anna.Click(cancel)
+anna.Click(cancel)
+Run(90)
+Check("Ben's game knows it's cancelled", Appointment(ben, "Anna Smith", run), nil)
+Check("... and dropped his answer", Answered(ben, "Ben Jones", "Anna Smith", run), nil)
+Check("... and Halsin's game knows that too", Answered(halsin, "Ben Jones", "Anna Smith", run), nil)
 
 print(string.format("\nMessages sent: %d; refused as too fast: %d; most from one player in 10 s: %d",
     stats.sent, stats.throttled, stats.worstWindow))
