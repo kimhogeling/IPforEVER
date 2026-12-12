@@ -153,6 +153,31 @@ function Planner.NextDays(now, count, date, time)
     return days
 end
 
+-- The date of the time "when", like NextDays gives it (offset: days from "now").
+-- Also for dates further ahead, like an appointment in 10 days.
+function Planner.DayAt(when, now, date, time)
+    local that, today = date("*t", when), date("*t", now)
+    -- Days between the two dates: compare their noons, rounded (a summer time
+    -- change makes one day 23 or 25 hours long).
+    local noonThen = time({ year = that.year, month = that.month, day = that.day, hour = 12 })
+    local noonToday = time({ year = today.year, month = today.month, day = today.day, hour = 12 })
+    return { key = string.format("%02d%02d", that.month, that.day), weekday = (that.wday + 5) % 7 + 1,
+             day = that.day, month = that.month, offset = math.floor((noonThen - noonToday) / 86400 + 0.5) }
+end
+
+-- The id of the time block a time of day falls in: the last block that has
+-- begun by then ("blocks" in order, each with the hour it starts). nil before
+-- the first one, like in the morning.
+function Planner.BlockAt(hour, minute, blocks)
+    local found = nil
+    for _, block in ipairs(blocks) do
+        if hour * 60 + minute >= block.hour * 60 then
+            found = block.id
+        end
+    end
+    return found
+end
+
 -- The player's exception for that date and time block: true (free), false
 -- (not this time), or nil (none: the usual week counts). With "now", a
 -- record older than DAYS_VALID has none.

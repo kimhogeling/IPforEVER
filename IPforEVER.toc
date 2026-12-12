@@ -30,9 +30,10 @@ Tests/AppointmentsTests.lua
 # then startup and commands.
 Data.lua
 UI.lua
+AppointmentsChat.lua
+TimesTab.lua
 DungeonsTab.lua
-ProfessionsTab.lua
 WishesTab.lua
-AppointmentsTab.lua
+ProfessionsTab.lua
 Comm.lua
 Main.lua

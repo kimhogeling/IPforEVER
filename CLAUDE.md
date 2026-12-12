@@ -17,8 +17,11 @@ Files load in the order `IPforEVER.toc` lists them, and share one table: `local 
 - **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua`, `Appointments.lua`. Each ends with
   `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
 - **Game side:** `Data.lua` (saved data, roster, reading the game: professions, items, recipes), `UI.lua`
-  (window, player list, tabs), `DungeonsTab.lua`, `ProfessionsTab.lua`, `WishesTab.lua`, `AppointmentsTab.lua`, `Comm.lua` (addon
-  messages), `Main.lua` (events, minimap button, `/ip` commands).
+  (window, player list, tabs), the tabs in their order (`TimesTab.lua`, `DungeonsTab.lua`, `WishesTab.lua`,
+  `ProfessionsTab.lua`: the order in the TOC is the order of the tabs), `AppointmentsChat.lua` (appointments in
+  chat), `Comm.lua` (addon messages), `Main.lua` (events, minimap button, `/ip` commands).
+- `ns.db.tab` remembers the open tab by number. When the tabs change places, raise `tabOrder` in
+  `ns.InitData`, so everyone starts on the first tab once.
 - **Tests:** `Tests/Harness.lua` and one `Tests/<Name>Tests.lua` per logic file (in the TOC, for `/ip test`);
   not in the TOC: `Tests/run.lua`, `Tests/FakeGame.lua` (a fake WoW), and the two tests that run the whole
   addon in it, `Tests/WindowTest.lua` and `Tests/GuildSimulation.lua`.

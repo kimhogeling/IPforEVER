@@ -212,18 +212,21 @@ local function Needs(game, owner, id)
     return player ~= nil and player.needs[id] == true
 end
 
+-- The tabs, in their order.
+local TIMES, DUNGEONS, WISHES, PROFESSIONS = 1, 2, 3, 4
+
 -- The visible button with that text, or nil.
 local function Button(game, text)
     return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
 end
 
--- In a game's window: opens the Dungeons tab, in the usual week (or with
--- nextDays, the next 7 days), and picks a player on the left.
-local function ShowDungeons(game, name, nextDays)
+-- In a game's window: opens the Times & Appointments tab, in the usual week
+-- (or with nextDays, the next 7 days), and picks a player on the left.
+local function ShowTimes(game, name, nextDays)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
-    game.Click(game.Tab(1))
+    game.Click(game.Tab(TIMES))
     local switch = Button(game, nextDays and "Next 7 days" or "Usual week")
     if switch then
         game.Click(switch)
@@ -236,8 +239,11 @@ end
 local function ClickTime(game, day, blockID)
     game.Click(game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end))
 end
+-- On the Dungeons tab, for the player picked on the left; then back.
 local function ClickDungeon(game, id)
+    game.Click(game.Tab(DUNGEONS))
     game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id end))
+    game.Click(game.Tab(TIMES))
 end
 
 -- How many of an item "wisher" wishes for, as "game" knows it (nil: no such wish).
@@ -266,7 +272,7 @@ local function ShowWishes(game, name)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
-    game.Click(game.Tab(3))
+    game.Click(game.Tab(WISHES))
     game.Click(game.PlayerRow(name))
 end
 
@@ -278,12 +284,12 @@ local function WishRow(game, wisher, id)
     end)
 end
 
--- In a game's window: opens the Appointments tab and picks a player on the left (nil: Everyone).
+-- In a game's window: opens the Times & Appointments tab and picks a player on the left (nil: Everyone).
 local function ShowAppointments(game, name)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
-    game.Click(game.Tab(4))
+    game.Click(game.Tab(TIMES))
     if name then
         game.Click(game.PlayerRow(name))
     else
@@ -292,6 +298,29 @@ local function ShowAppointments(game, name)
             return rawget(o, "playerName") == nil and text and FakeGame.Plain(text._text) == game.ns.L["Everyone"]
         end))
     end
+end
+
+-- Plans tomorrow at 19:00 with a title of its own, like a player would: on
+-- Everyone, in the next 7 days, click tomorrow 18-21 (the form opens at 18:00),
+-- the clock arrow twice, then the What arrow until there's a title box.
+local function PlanTomorrow(game, title)
+    ShowAppointments(game, nil)
+    local switch = Button(game, "Next 7 days")
+    if switch then
+        game.Click(switch)
+    end
+    game.Click(game.Find(function(o) return rawget(o, "day") == 2 and rawget(o, "blockID") == "evening" end))
+    local function Arrow(field, by)
+        return game.Find(function(o) return rawget(o, "field") == field and rawget(o, "by") == by and o:IsVisible() end)
+    end
+    game.Click(Arrow("minutes", 30))
+    game.Click(Arrow("minutes", 30))
+    local box = game.env.IPforEVERAppointmentTitle
+    while not box:IsVisible() do
+        game.Click(Arrow("dungeonIndex", 1))
+    end
+    box:SetText(title)
+    game.PressEnter(box)
 end
 
 -- The title of the appointment "organizer" planned at "start", as "game" knows it (nil: none).
@@ -401,7 +430,7 @@ Check("Halsin logged in and corrected it: Anna has his real one", Skill(anna, "H
 
 print("The window shows where the data came from")
 halsin.ns.ToggleWindow()
-halsin.Click(halsin.env.IPforEVERWindowTab2)   -- the Professions tab
+halsin.Click(halsin.Tab(PROFESSIONS))
 halsin.Click(halsin.PlayerRow("Anna Smith"))
 for _, text in ipairs(halsin.Visible("Shared by")) do print("   " .. text) end
 Check("Anna's page says it was shared", #halsin.Visible("Shared by Anna Smith's own IPforEVER"), 1)
@@ -417,7 +446,7 @@ Check("Chloe's game named Minage, so Halsin got her Mining", Skill(halsin, "Chlo
 Check("Jörg got Chloe's Mining too", Skill(joerg, "Chloe Martin", MINING), "60/75")
 Check("Jörg got Halsin's real Leatherworking, not a fake", Skill(joerg, "Halsin Pierog", LEATHERWORKING), "89/150")
 joerg.ns.ToggleWindow()
-joerg.Click(joerg.env.IPforEVERWindowTab2)
+joerg.Click(joerg.Tab(PROFESSIONS))
 joerg.Click(joerg.PlayerRow("Anna Smith"))
 for _, text in ipairs(joerg.Visible("Von ")) do print("   " .. text) end
 Check("Jörg's window is German: Anna shared it, hours ago",
@@ -435,19 +464,19 @@ LogOut(martuk)
 saved["Anna Smith"].players["Anna Smith"].slots["3:evening"] = true
 LogIn(halsin)
 LogIn(ben)
-ShowDungeons(halsin, "Halsin Pierog")
+ShowTimes(halsin, "Halsin Pierog")
 ClickTime(halsin, 4, "evening")          -- Halsin: Thursday 18-21
 ClickDungeon(halsin, DEADMINES)
 Check("Halsin's own page says the guild sees it",
     #halsin.Visible("Guild members with IPforEVER see them."), 1)
-ShowDungeons(halsin, "Martuk Pierog")
+ShowTimes(halsin, "Martuk Pierog")
 ClickTime(halsin, 5, "late")             -- and for his alt: Friday 21-24
-halsin.Click(halsin.Tab(2))
+halsin.Click(halsin.Tab(PROFESSIONS))
 Check("Martuk's Professions page says they're read when Halsin plays him",
     #halsin.Visible("One of your characters: read from the game when you play Martuk Pierog."), 1)
-ShowDungeons(ben, "Ben Jones")
+ShowTimes(ben, "Ben Jones")
 ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
-ShowDungeons(ben, "Anna Smith")
+ShowTimes(ben, "Anna Smith")
 ClickTime(ben, 1, "afternoon")           -- Ben tries Anna's Monday 14-18
 Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:afternoon"), false)
 Run(60)
@@ -455,7 +484,7 @@ Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening
 Check("Ben got that Halsin needs Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), true)
 Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:late"), true)
 Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
-ShowDungeons(ben, "Halsin Pierog")
+ShowTimes(ben, "Halsin Pierog")
 for _, text in ipairs(ben.Visible("Shared by")) do print("   " .. text) end
 Check("Ben's window says Halsin shared it", #ben.Visible("Shared by Halsin Pierog's own IPforEVER, "), 1)
 
@@ -563,9 +592,7 @@ Check("His game remembers Chloe's wish, and that he has some",
 print("Evening 7: Anna plans a run for tomorrow; Ben, online, signs up as tank")
 LogIn(anna)
 Run(30)
-ShowAppointments(anna, "Anna Smith")
-anna.env.IPforEVERAppointmentTitle:SetText("Deadmines with the guild")
-anna.PressEnter(anna.env.IPforEVERAppointmentTitle)   -- the form starts at tomorrow 19:00
+PlanTomorrow(anna, "Deadmines with the guild")
 local run = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
 Check("Anna planned it", Appointment(anna, "Anna Smith", run), "Deadmines with the guild")
 Run(40)
@@ -594,9 +621,7 @@ Check("... and dropped his answer", Answered(ben, "Ben Jones", "Anna Smith", run
 Check("... and Halsin's game knows that too", Answered(halsin, "Ben Jones", "Anna Smith", run), nil)
 
 print("Evening 8: Halsin says he'll come to Anna's next run as healer")
-ShowAppointments(anna, "Anna Smith")
-anna.env.IPforEVERAppointmentTitle:SetText("Scarlet Monastery")
-anna.PressEnter(anna.env.IPforEVERAppointmentTitle)
+PlanTomorrow(anna, "Scarlet Monastery")
 local scarlet = anna.ns.Appointments.At(SERVER_START + math.floor(now), 1, 19, 0, os.date, os.time)
 Run(40)
 ShowAppointments(halsin, nil)
@@ -605,7 +630,7 @@ Run(40)
 Check("Anna's game knows Halsin comes as healer", Answered(anna, "Halsin Pierog", "Anna Smith", scarlet), "H")
 
 print("Evening 9: Halsin is free tomorrow late, that date only")
-ShowDungeons(halsin, "Halsin Pierog", true)
+ShowTimes(halsin, "Halsin Pierog", true)
 ClickTime(halsin, 2, "late")
 local tomorrow = anna.ns.Planner.NextDays(SERVER_START + math.floor(now), 7, os.date, os.time)[2]
 Run(40)

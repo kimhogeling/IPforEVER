@@ -5,8 +5,8 @@
 -- Click a player to see what they shared; on your own name, you fill in yours.
 -- Click "Everyone" to see the whole guild at once.
 --
--- Each tab's page lives in its own file (DungeonsTab.lua, ProfessionsTab.lua,
--- WishesTab.lua, AppointmentsTab.lua) and uses the helpers in ns.UI below.
+-- Each tab's page lives in its own file (TimesTab.lua, DungeonsTab.lua,
+-- WishesTab.lua, ProfessionsTab.lua) and uses the helpers in ns.UI below.
 
 local _, ns = ...
 local Planner = ns.Planner

@@ -13,38 +13,42 @@ The window has a player list on the left (filled from the guild roster) and four
 It speaks German when your game is set to German, and English otherwise. The screenshots below show
 the German window.
 
-### Dungeons
+### Times & Appointments
 
-- The tab opens on the **next 7 days**, today first, with their dates. Pick your name and click a time to
+The first tab: who is free when, and what's planned. Doing things together starts here.
+
+- The days open on the **next 7 days**, today first, with their dates. Pick your name and click a time to
   say you're free then (or, on a time you're usually free, not this time): that counts for that date only.
 - **Usual week** (top right) switches to Monday to Sunday: click the times you can usually play. In the next
-  7 days they show as "usually", unless you said otherwise for that date. Then tick the dungeons you still need.
-- Pick **Everyone** to see how many players are free at each time, in either view.
-- Click a time to see who is free then, and which dungeons those players need most.
+  7 days they show as "usually", unless you said otherwise for that date.
+- Pick **Everyone** to see how many players are free at each time, in either view. Hover a time to see who.
+- On **Everyone**, click a time to plan something then: the line below says who is free, and a form opens,
+  set to that time and to the dungeon the players free then need most. Change the day, the time or the
+  dungeon with the arrows, or pick a title of your own, like "Guild outing". Click **Plan**. You can plan up
+  to two weeks ahead, and have up to 3 planned. Click the time again to close the form.
+- Below the days, everything planned. Answer with **Tank**, **Healer**, **Damage**, **Maybe** or **No**.
+  Click your answer again to take it back. Everyone sees how many come in each role; hover an appointment to
+  see who. You can have up to 4 answers at a time. A player's page lists what they planned and what they're
+  coming to.
+- Your own appointment has a **Cancel** button: click it twice. Answers to it then disappear by themselves.
+- Chat tells you about new appointments you haven't answered yet, and at login about yours today. 15 minutes
+  before one you planned or are coming to, it reminds you. An appointment disappears 3 hours after it started.
+- Free times nobody changed for **30 days** don't count for **Everyone**: that player may have stopped
+  playing. Their page says so. On your own page, the **Still right** button makes yours (and your dungeons)
+  count again, or just change them.
+- Your times are shared with the guild (see below). Everyone enters their own: on someone else's page you see
+  their times, as their own IPforEVER shared them, but you can't change them.
+
+### Dungeons
+
+- Pick your name and tick the dungeons you still need.
+- **Everyone** lists the dungeons people still need, the most-needed first, with who needs them. While you're
+  planning a time on the first tab, only the players free then count.
 - A player counts for a dungeon only while their level fits it: someone who ticked Deadmines at level 18
   and is 40 now isn't counted. On their own page the dungeon shows in grey.
-- Free times and dungeons nobody changed for **30 days** don't count for **Everyone**: that player may have
-  stopped playing. Their page says so. On your own page, the **Still right** button makes yours count again
-  (or just change them).
-- Your times and dungeons are shared with the guild (see below). Everyone enters their own: on someone
-  else's page you see their week and the dungeons they still need, as their own IPforEVER shared them, but
-  you can't change them.
-
-![The Dungeons tab in German for Everyone (Alle): a week grid counting who is free when, and the dungeons people still need, most-needed first](docs/dungeons.webp)
-
-![The Dungeons tab in German on a player's own page (Halsin Pierog): the week with the times marked free, a note that guild members see them, and every dungeon with a box to tick, the ones still needed ticked](docs/dungeons-player.webp)
-
-### Professions
-
-- Your characters fill themselves in from the game whenever you play them, and are shared with the guild.
-- Pick a player to see the professions they have, with their skills, as their own IPforEVER shared them.
-  There's nothing to click: only a player's own game knows their professions. Your own page lists every
-  profession, also the ones you don't have.
-- **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
-
-![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
-
-![The Professions tab in German on a player's own page (Halsin Pierog): a note that it's read from the game and shared, the count of main professions, and every profession, with the skill in the ones the player has](docs/professions-player.webp)
+- Dungeons nobody changed for **30 days** don't count for **Everyone**.
+- Your dungeons are shared with the guild. On someone else's page you see the dungeons they still need, as
+  their own IPforEVER shared them, but you can't change them.
 
 ### Wishes
 
@@ -65,27 +69,22 @@ the German window.
 
 ![The Wishes tab in German on a player's own page (Halsin Pierog): the box with a shift-clicked item, how many, the button to add the wish, and the player's wishes, none promised yet](docs/wishes-player.webp)
 
-### Appointments
+### Professions
 
-Free times say when people *usually* can. An appointment is when they actually meet: "Thursday 19:00,
-Deadmines, who's in?" Whoever wants to can use it.
+- Your characters fill themselves in from the game whenever you play them, and are shared with the guild.
+- Pick a player to see the professions they have, with their skills, as their own IPforEVER shared them.
+  There's nothing to click: only a player's own game knows their professions. Your own page lists every
+  profession, also the ones you don't have.
+- **Everyone** lists who has each profession, highest skill first. It also gives tips, like a crafter whose materials nobody gathers, or professions nobody has yet.
 
-- On your own page, pick the day and time with the arrows, then a dungeon (arrows again) or a title of your
-  own, like "Guild outing". Click **Plan**. You can plan up to two weeks ahead, and have up to 3 planned.
-- Or on the **Dungeons** tab: pick a time in the week on **Everyone**, then **Plan this time**. Your
-  Appointments page opens, set to the next such day and the dungeon the players free then need most.
-- Under each appointment, answer with **Tank**, **Healer**, **Damage**, **Maybe** or **No**. Click your answer
-  again to take it back. Everyone sees how many come in each role; hover an appointment to see who. You can
-  have up to 4 answers at a time.
-- Your own appointment has a **Cancel** button: click it twice. Answers to it then disappear by themselves.
-- Chat tells you about new appointments you haven't answered yet, and at login about yours today. 15 minutes
-  before one you planned or are coming to, it reminds you.
-- An appointment disappears 3 hours after it started.
+![The Professions tab in German for Everyone (Alle): each profession with who has it and their skill, and which professions gather for which](docs/professions.webp)
+
+![The Professions tab in German on a player's own page (Halsin Pierog): a note that it's read from the game and shared, the count of main professions, and every profession, with the skill in the ones the player has](docs/professions-player.webp)
 
 ### Sharing with the guild
 
 Everyone who installs IPforEVER shares their own data automatically: the professions their addon reads
-from the game, the free times and dungeons they enter for themselves on the Dungeons tab, their wishes
+from the game, the free times and dungeons they enter for themselves, their wishes
 and promises, and their appointments and answers. It goes over the guild's hidden addon channel. Nobody sees these messages in chat.
 
 - **Only in our guild.** For now, IPforEVER works in the guild <IPforEVER> only. With a character in another
@@ -165,7 +164,8 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | `Appointments.lua` | Appointments and answers: planning, signing up, what's coming up, reminders, dates (no game functions) |
 | `Data.lua` | Saved data, guild roster, Group Finder dungeons, your own professions and characters, items and recipes |
 | `UI.lua` | The window, the player list, and the tabs |
-| `DungeonsTab.lua`, `ProfessionsTab.lua`, `WishesTab.lua`, `AppointmentsTab.lua` | One page per tab |
+| `TimesTab.lua`, `DungeonsTab.lua`, `WishesTab.lua`, `ProfessionsTab.lua` | One page per tab, in this order |
+| `AppointmentsChat.lua` | Appointments in chat: new ones, yours today, the reminder |
 | `Comm.lua` | Sends and receives professions, free times, dungeons, wishes, promises, appointments and answers over the guild's addon channel |
 | `Main.lua` | Startup, events, minimap button, slash commands |
 | `Tests/` | A tiny test harness and the tests for `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua` and `Appointments.lua`; `FakeGame.lua`, a fake WoW to run the whole addon on your Mac; and two tests that use it: `WindowTest.lua` (the window, in English and German) and `GuildSimulation.lua` (a guild of fake games sharing with each other) |
@@ -268,11 +268,12 @@ That includes an AI assistant helping you. In short:
 ### What is shared, and what isn't
 
 - **Shared:** professions, as a player's own game reads them (skill and rank for each profession).
-- **Shared:** free times and dungeons still needed, as a player enters them on the Dungeons tab for
-  themselves, or for another of their own characters.
+- **Shared:** free times (the usual week, and exceptions for dates of the next 7 days) and dungeons still
+  needed, as a player enters them on the Times & Appointments and Dungeons tabs for themselves, or for another
+  of their own characters.
 - **Shared:** wishes and promises, as a player makes them on the Wishes tab for themselves, or for another of
   their own characters.
-- **Shared:** appointments a player planned, and a player's answers to appointments (Appointments tab).
+- **Shared:** appointments a player planned, and a player's answers to appointments (Times & Appointments tab).
 - **Nobody enters data for someone else** (since 0.7). Only they know for sure.
 - **Not shared:** which items your professions can make, and how many of an item you have. Your game only uses
   them to tell you about wishes you could help with.
@@ -342,7 +343,8 @@ The game calls you by your first name only (`UnitName("player")` gives `"Halsin"
 
 ### How free times and dungeons get their time
 
-The Dungeons tab only lets you click the week and dungeons of your own characters (`ns.IsYours`). A click
+The Times & Appointments and Dungeons tabs only let you click the times and dungeons of your own characters
+(`ns.IsYours`). A click
 calls `ns.Entered` (`Comm.lua`), which calls `Sharing.Entered`: the record gets the realm's time (always later
 than its last one), and is shared 30 seconds later.
 
@@ -528,9 +530,10 @@ until then, for example while you're offline.
 | `Appointments.lua` | The appointments' rules, without game functions: `Plan`, `Cancel`, `DropOver`, `Answer`, `PruneClosed`, `Upcoming`, `NewForYou`, `Due`, and dates (`At`, `NextStart`). Tested in `Tests/AppointmentsTests.lua`. |
 | `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for the Dungeons and Wishes tabs<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `WishesChanged` when a wish list arrives, `AppointmentsChanged` when an appointment list does |
 | `Data.lua` | `ReadOwnProfessions`, which shares your professions when they change, `OwnPlayerKey`, `IsYours` (your characters), and `ReadOwnRecipes` (what you can make, never shared) |
-| `DungeonsTab.lua` | Calls `ns.Entered` when you click a time or a dungeon of yours (others' can't be clicked), and shows when a player's week was shared |
+| `TimesTab.lua` | Calls `ns.Entered` when you click a time of yours (others' can't be clicked), and for appointments you plan and answer; shows when a player's times were shared |
+| `DungeonsTab.lua` | Calls `ns.Entered` when you tick a dungeon of yours, and shows when a player's dungeons were shared |
 | `WishesTab.lua` | Calls `ns.Entered` for wishes and promises; `WishesChanged` drops promises to closed wishes and tells you in chat about wishes you can help with |
-| `AppointmentsTab.lua` | Calls `ns.Entered` for appointments and answers; `AppointmentsChanged` drops what's over or cancelled and tells you in chat about new and today's appointments; a timer reminds you 15 minutes before |
+| `AppointmentsChat.lua` | `AppointmentsChanged` drops what's over or cancelled and tells you in chat about new and today's appointments; a timer reminds you 15 minutes before |
 | `Professions.lua` | `SetFromGame` sets `professionsTime` |
 | `Main.lua` | Calls `StartSharing` once the guild roster has arrived, and `ReadOwnRecipes` when a profession window opens |
 | `ProfessionsTab.lua` | Shows when a player's professions were shared ("Shared by … own IPforEVER, 1 h ago"), or that they weren't yet |
@@ -539,8 +542,8 @@ until then, for example while you're offline.
 
 Older versions of the addon ignore messages they don't understand. So:
 
-- **To share something new,** add a new kind with its own letter, like `T` and `N` were added for the
-  Dungeons tab, `W` and `B` for wishes, `A` and `S` for appointments, and `D` for dates. In `Sharing.lua`, give it a line in `KINDS`: where it's saved, its time, and how it's
+- **To share something new,** add a new kind with its own letter, like `T` and `N` were added for free times
+  and dungeons, `W` and `B` for wishes, `A` and `S` for appointments, and `D` for dates. In `Sharing.lua`, give it a line in `KINDS`: where it's saved, its time, and how it's
   written as text and read back. `Apply`, the outbox and `Comm.lua` then handle it like the others, with the
   same "newest wins" rule. Older versions will simply ignore it.
 - **Don't change what `P` or `R` mean.** Older versions would misread them. Use a new letter instead.
@@ -554,8 +557,8 @@ Older versions of the addon ignore messages they don't understand. So:
   games (see "Run the tests").
 - **In the game:** you need two players with this version. Log in together and wait about 10 seconds.
   The other player's page on the Professions tab then says "Shared by … own IPforEVER, just now".
-  Then click a time on your own week on the Dungeons tab: about 30 seconds later, it shows on the other
-  player's Dungeons tab too, and your page there says "Shared by …".
+  Then click a time on your own page on the Times & Appointments tab: about 30 seconds later, it shows on the
+  other player's window too, and your page there says "Shared by …".
   Then make a wish on your own page on the Wishes tab: about 30 seconds later it shows on the other player's
   Wishes tab. When they click it, your wish says who brings it.
 

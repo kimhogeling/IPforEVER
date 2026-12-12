@@ -1,0 +1,796 @@
+-- TimesTab.lua
+-- The Times & Appointments tab, the first one: who is free when, and what's
+-- planned. Doing things together starts here.
+--
+-- At the top, the days, in two views. "Next 7 days" (the one it opens with):
+-- today and the six days after it, with their dates. "Usual week": Monday to
+-- Sunday, when you can mostly play. A click in the next 7 days counts for
+-- that date only ("free tonight", "not this Thursday", Planner.ToggleDay);
+-- everything else there comes from the usual week.
+--
+-- Your own page (or your alt's): click the times you can play. They're
+-- shared with the guild (Comm.lua). Everyone else's come from their own
+-- IPforEVER: you can look at them, not change them. Below the days: what
+-- that player planned, and what they're coming to.
+--
+-- Everyone: the days count who is free when. Click a time to plan something
+-- then: a form opens, set to that time and to the dungeon the players free
+-- then need most (or a title of your own). Below: everything planned. Answer
+-- with Tank, Healer, Damage, Maybe or No; click your answer again to take it
+-- back. On your own appointment, "Cancel" takes it off (click twice).
+--
+-- Free times nobody changed for 30 days don't count for Everyone
+-- (Planner.IsOld): that player may have stopped playing. Your own page then
+-- asks if they're still right.
+--
+-- The rules are in Planner.lua and Appointments.lua; appointments in chat in
+-- AppointmentsChat.lua.
+
+local _, ns = ...
+local Planner = ns.Planner
+local Appointments = ns.Appointments
+local Sharing = ns.Sharing
+local UI = ns.UI
+local L = ns.L   -- texts in your game's language (Locale.lua)
+
+-- Sizes and positions, in pixels.
+local RIGHT_X, RIGHT_W, WINDOW_H = UI.RIGHT_X, UI.RIGHT_W, UI.WINDOW_H
+local LABEL_W = 50                       -- the time labels left of the grid
+local CELL_W, CELL_H, GAP = 56, 24, 2    -- one grid cell, and the space between cells
+local GRID_TOP = UI.PAGE_TOP             -- top of the day names
+local INFO_Y = GRID_TOP - 16 - #ns.BLOCKS * (CELL_H + GAP) - 6
+local LIST_W = RIGHT_W - 26              -- leaves room for the scroll bar
+local APPOINTMENT_H = 66                 -- an appointment: two lines, then the answer buttons
+local FORM_H = 56                        -- the two lines to plan one
+local TITLE_H = 18                       -- the line above the appointments
+local ARROW_W, BUTTON_H = 24, 22
+local ANSWER_W = 66
+local STEP = 30                                                -- the form's minutes go in steps of 30
+local LAST_DAY = math.floor(Appointments.AHEAD / 86400) - 1   -- 13: plan within two weeks
+
+local page = UI.CreatePage(L["Times & Appointments"])
+
+---------------------------------------------------------------------------
+-- What the page shows right now
+---------------------------------------------------------------------------
+
+-- Which view of the days: false for the next 7 days, true for the usual week.
+local showWeek = false
+
+-- In the Everyone view: true while the form to plan something is open.
+-- What it plans: days from today, minutes after midnight, and the dungeon
+-- (its place in ns.GetDungeons(); 0: a title of your own instead).
+local planning = false
+local form = { daysAhead = 1, minutes = 19 * 60, dungeonIndex = 0 }
+
+-- The appointment whose "Cancel" was clicked once: "Anna:1796050800". A second click cancels it.
+local confirming = nil
+
+-- Clicking a player closes the form, and forgets a first "Cancel" click.
+function page:OnSelectPlayer()
+    planning = false
+    confirming = nil
+end
+
+-- The next 7 days, as Planner.NextDays gives them. Worked out again at every
+-- redraw, so after midnight "today" moves on.
+local function NextDays()
+    return Planner.NextDays(GetServerTime(), #ns.DAYS, date, time)
+end
+
+-- A date from NextDays: "Thu 18.12.", or "Thu 18." when short (the column heads).
+local function DateText(day, short)
+    if short then
+        return string.format("%s %d.", ns.DAYS[day.weekday], day.day)
+    end
+    return string.format("%s %d.%d.", ns.DAYS[day.weekday], day.day, day.month)
+end
+
+-- The hour a time block starts, by its id.
+local function BlockHour(blockID)
+    for _, block in ipairs(ns.BLOCKS) do
+        if block.id == blockID then
+            return block.hour
+        end
+    end
+    return 18
+end
+
+-- True when the page shows one of your characters: only then can you change it.
+local function ShowsYours()
+    return UI.selectedName ~= nil and ns.IsYours(UI.selectedName)
+end
+
+-- The start the form shows.
+local function FormStart()
+    return Appointments.At(GetServerTime(), form.daysAhead, math.floor(form.minutes / 60), form.minutes % 60, date, time)
+end
+
+-- The date (like NextDays has it) and time block of "start". The block is
+-- nil before the first one of the day, like in the morning.
+local function DayAndBlock(start)
+    local clock = date("*t", start)
+    return Planner.DayAt(start, GetServerTime(), date, time), Planner.BlockAt(clock.hour, clock.min, ns.BLOCKS)
+end
+
+-- Who in the guild is free at "start", on that date: the exceptions for that
+-- date count, else the usual week.
+local function FreeAt(start)
+    local day, blockID = DayAndBlock(start)
+    if not blockID then
+        return {}
+    end
+    return Planner.FreeOn(ns.db.players, day, blockID, GetServerTime())
+end
+
+-- For the Dungeons tab: the time being planned here, and who is free then.
+-- nil when nothing is being planned.
+function ns.PickedTime()
+    if not planning then
+        return nil
+    end
+    local start = FormStart()
+    return start, FreeAt(start)
+end
+
+---------------------------------------------------------------------------
+-- Top: the days
+---------------------------------------------------------------------------
+
+-- The column heads: "Mon" ... "Sun", or "Today", "Fri 13." ... (filled in by RefreshGrid).
+local dayLabels = {}
+for day = 1, #ns.DAYS do
+    local text = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    text:SetPoint("TOP", page, "TOPLEFT", RIGHT_X + LABEL_W + (day - 1) * (CELL_W + GAP) + CELL_W / 2, GRID_TOP)
+    dayLabels[day] = text
+end
+
+-- Top right, in the header's line: switches between the two views. It names
+-- the view you get with a click.
+local VIEW_W = 120
+local viewButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+viewButton:SetSize(VIEW_W, 22)
+viewButton:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT_X + RIGHT_W, -28)
+viewButton:SetScript("OnClick", function()
+    showWeek = not showWeek
+    ns.RefreshWindow()
+end)
+
+-- Who in the guild is free in that column ("day") and time block, in the view that's open.
+local function FreeThen(day, blockID)
+    if showWeek then
+        return Planner.FreePlayers(ns.db.players, day, blockID, GetServerTime())
+    end
+    return Planner.FreeOn(ns.db.players, NextDays()[day], blockID, GetServerTime())
+end
+
+-- "Thu 18-21" in the usual week, "Thu 18.12. 18-21" in the next 7 days.
+local function CellText(cell)
+    if showWeek then
+        return ns.DAYS[cell.day] .. " " .. ns.BlockLabel(cell.blockID)
+    end
+    return DateText(NextDays()[cell.day]) .. " " .. ns.BlockLabel(cell.blockID)
+end
+
+-- Is this cell the time being planned? In the usual week: the same weekday.
+local function IsPicked(cell)
+    if not planning then
+        return false
+    end
+    local day, blockID = DayAndBlock(FormStart())
+    if cell.blockID ~= blockID then
+        return false
+    elseif showWeek then
+        return cell.day == day.weekday
+    end
+    return cell.day == day.offset + 1
+end
+
+-- The color of a cell in the Everyone view. 5 players make a dungeon group.
+local function CountColor(count)
+    if count >= 5 then
+        return 0.1, 0.6, 0.1       -- a full group: green
+    elseif count >= 3 then
+        return 0.65, 0.55, 0.05    -- nearly: yellow
+    elseif count >= 1 then
+        return 0.6, 0.2, 0.1       -- a few: red
+    end
+    return 0.12, 0.12, 0.12        -- nobody: dark
+end
+
+-- Opens the form, set to the time of that cell: its date in the next 7 days,
+-- or the next such weekday in the usual week. The dungeon: the one the
+-- players free then need most, if any.
+local function PlanFrom(cell)
+    local now = GetServerTime()
+    local hour = BlockHour(cell.blockID)
+    local start
+    if showWeek then
+        start = Appointments.NextStart(now, cell.day, hour, date, time)
+    else
+        start = Appointments.At(now, NextDays()[cell.day].offset, hour, 0, date, time)
+        if start <= now then
+            -- Today, and that time has begun: the next half hour instead.
+            local clock = date("*t", now)
+            local minutes = math.floor((clock.hour * 60 + clock.min) / STEP + 1) * STEP
+            start = Appointments.At(now, 0, math.floor(minutes / 60), minutes % 60, date, time)
+        end
+    end
+    local clock = date("*t", start)
+    form.daysAhead = Planner.DayAt(start, now, date, time).offset
+    form.minutes = clock.hour * 60 + clock.min
+    form.dungeonIndex = 0
+    local dungeons = ns.GetDungeons()
+    local best = Planner.RankDungeons(ns.db.players, FreeAt(start), dungeons, now)[1]
+    for i, dungeon in ipairs(dungeons) do
+        if best and dungeon.id == best.dungeon.id then
+            form.dungeonIndex = i
+        end
+    end
+    planning = true
+end
+
+-- Clicking a cell: for you, free <-> not free (in the next 7 days: on that
+-- date only). In the Everyone view: plan something then (click it again to close).
+local function OnCellClick(cell)
+    if UI.selectedName then
+        if not ShowsYours() then
+            return   -- someone else's: only they can change it
+        end
+        local player = ns.db.players[UI.selectedName]
+        if showWeek then
+            Planner.ToggleSlot(player, cell.day, cell.blockID)
+            ns.Entered(UI.selectedName, "T")   -- shared with the guild (Comm.lua)
+        else
+            -- That date only. First away with dates that are over: the message stays short.
+            local days = NextDays()
+            Planner.KeepDays(player, days, GetServerTime())
+            Planner.ToggleDay(player, days[cell.day], cell.blockID)
+            ns.Entered(UI.selectedName, "D")
+        end
+    elseif IsPicked(cell) then
+        planning = false
+    else
+        PlanFrom(cell)
+    end
+    ns.RefreshWindow()
+end
+
+-- In the Everyone view, hovering a cell lists who is free then.
+local function ShowCellTooltip(cell)
+    if UI.selectedName then
+        return
+    end
+    local names = FreeThen(cell.day, cell.blockID)
+    GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+    GameTooltip:SetText(CellText(cell))
+    if #names == 0 then
+        GameTooltip:AddLine(L["Nobody is free."], 1, 1, 1)
+    else
+        for _, name in ipairs(names) do
+            GameTooltip:AddLine(UI.PlayerText(name))
+        end
+    end
+    GameTooltip:Show()
+end
+
+local cells = {}
+for blockIndex, block in ipairs(ns.BLOCKS) do
+    local top = GRID_TOP - 16 - (blockIndex - 1) * (CELL_H + GAP)
+
+    local label = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", page, "TOPLEFT", RIGHT_X, top - CELL_H / 2)
+    label:SetText(block.label)
+
+    for day = 1, #ns.DAYS do
+        local cell = CreateFrame("Button", nil, page)
+        cell:SetSize(CELL_W, CELL_H)
+        cell:SetPoint("TOPLEFT", RIGHT_X + LABEL_W + (day - 1) * (CELL_W + GAP), top)
+        cell.day, cell.blockID = day, block.id   -- day: the column
+
+        cell.border = cell:CreateTexture(nil, "BACKGROUND")   -- gold frame around the time being planned
+        cell.border:SetAllPoints()
+        cell.border:SetColorTexture(1, 0.82, 0, 1)
+        cell.border:Hide()
+
+        cell.fill = cell:CreateTexture(nil, "BORDER")         -- the cell's color
+        cell.fill:SetPoint("TOPLEFT", 2, -2)
+        cell.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+
+        local highlight = cell:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints(cell.fill)
+        highlight:SetColorTexture(1, 1, 1, 0.15)
+
+        cell.text = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        cell.text:SetPoint("CENTER")
+
+        cell:SetScript("OnClick", OnCellClick)
+        cell:SetScript("OnEnter", ShowCellTooltip)
+        cell:SetScript("OnLeave", UI.HideTooltip)
+        table.insert(cells, cell)
+    end
+end
+
+-- One or two lines under the days: what to do, or who is free.
+local info = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+info:SetPoint("TOPLEFT", RIGHT_X, INFO_Y)
+info:SetWidth(RIGHT_W)
+info:SetJustifyH("LEFT")
+info:SetMaxLines(2)   -- a long list of names ends in "..."; hover the time to see them all
+
+-- On your own page, when your times and dungeons got old: one click says
+-- they're still right. They get a new time, count again, and are shared.
+local STILL_RIGHT_W = 110
+local stillRight = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+stillRight:SetSize(STILL_RIGHT_W, 22)
+stillRight:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT_X + RIGHT_W, INFO_Y + 2)
+stillRight:SetText(L["Still right"])
+stillRight:Hide()
+stillRight:SetScript("OnClick", function()
+    local name = UI.selectedName
+    if not (name and ns.IsYours(name)) then
+        return
+    end
+    local player = ns.db.players[name]
+    -- Only what you entered: an empty list has nothing to keep counting.
+    if next(player.slots) ~= nil then
+        ns.Entered(name, "T")
+    end
+    if next(player.needs) ~= nil then
+        ns.Entered(name, "N")
+    end
+    ns.RefreshWindow()
+end)
+
+---------------------------------------------------------------------------
+-- The form to plan something (Everyone, after clicking a time):
+--   When: [<] Tomorrow [>]  [<] 19:00 [>]
+--   What: [<] Deadmines [>]  (or a title of your own)  [Plan]
+-- It plans for the character you're playing: each player plans their own.
+---------------------------------------------------------------------------
+
+local planner = CreateFrame("Frame", nil, page)
+planner:SetSize(LIST_W, FORM_H)
+planner:Hide()
+
+local function Label(text, y)
+    local label = planner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", 4, y - 5)
+    label:SetText(text)
+    return label
+end
+
+-- The arrows go round: after the last choice comes the first again. The
+-- days above follow: the time being planned has a gold frame.
+local function Step(button)
+    form[button.field] = (form[button.field] + button.by) % button.count()
+    ns.RefreshWindow()
+end
+
+-- An arrow that changes one of the form's fields by "by"; count(): how many choices there are.
+local function ArrowButton(text, x, y, field, by, count)
+    local button = CreateFrame("Button", nil, planner, "UIPanelButtonTemplate")
+    button:SetSize(ARROW_W, BUTTON_H)
+    button:SetPoint("TOPLEFT", x, y)
+    button:SetText(text)
+    button.field, button.by, button.count = field, by, count
+    button:SetScript("OnClick", Step)
+    return button
+end
+
+local function ValueText(x, y, width)
+    local text = planner:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetPoint("TOPLEFT", x, y - 4)
+    text:SetSize(width, 14)
+    text:SetJustifyH("CENTER")
+    text:SetWordWrap(false)
+    return text
+end
+
+Label(L["When:"], 0)
+Label(L["What:"], -28)
+
+local dayText = ValueText(80, 0, 100)
+local clockText = ValueText(242, 0, 50)
+local whatText = ValueText(80, -28, 140)
+
+-- Named, like the wish boxes: InputBoxTemplate wants a name in some game versions, and the tests find it by it.
+local titleBox = CreateFrame("EditBox", "IPforEVERAppointmentTitle", planner, "InputBoxTemplate")
+titleBox:SetSize(130, 20)
+titleBox:SetPoint("TOPLEFT", 262, -29)
+titleBox:SetAutoFocus(false)
+titleBox:SetMaxLetters(Appointments.MAX_TITLE)   -- letters, not bytes: Appointments.CleanTitle cuts to bytes
+titleBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+
+local planButton = CreateFrame("Button", nil, planner, "UIPanelButtonTemplate")
+planButton:SetSize(64, BUTTON_H)
+planButton:SetPoint("TOPLEFT", 400, -28)
+planButton:SetText(L["Plan"])
+
+local function RefreshForm()
+    dayText:SetText(ns.DayText(FormStart()))
+    clockText:SetText(ns.ClockText(FormStart()))
+    local dungeon = ns.GetDungeons()[form.dungeonIndex]
+    if dungeon then
+        whatText:SetText(dungeon.name)
+        titleBox:Hide()
+        titleBox:ClearFocus()
+    else
+        whatText:SetText(L["Title:"])
+        titleBox:Show()
+    end
+end
+
+local function Days() return LAST_DAY + 1 end
+local function Minutes() return 24 * 60 end
+local function Dungeons() return #ns.GetDungeons() + 1 end   -- and "a title of your own"
+ArrowButton("<", 50, 0, "daysAhead", -1, Days)
+ArrowButton(">", 184, 0, "daysAhead", 1, Days)
+ArrowButton("<", 214, 0, "minutes", -STEP, Minutes)
+ArrowButton(">", 294, 0, "minutes", STEP, Minutes)
+ArrowButton("<", 50, -28, "dungeonIndex", -1, Dungeons)
+ArrowButton(">", 224, -28, "dungeonIndex", 1, Dungeons)
+
+local WHY_NOT = {
+    empty = L["Pick a dungeon with the arrows, or type a title."],
+    past = L["That time is over already. Pick a later one."],
+    far = L["You can plan up to two weeks ahead."],
+    taken = L["You have an appointment at that time already."],
+}
+
+-- Plans what the form shows, for the character you're playing.
+local function Plan()
+    local me = ns.OwnPlayerKey()
+    if not me then
+        return
+    end
+    local dungeon = ns.GetDungeons()[form.dungeonIndex]
+    local what = dungeon and { dungeon = dungeon.id } or { title = titleBox:GetText() }
+    local result = Appointments.Plan(ns.db.players[me], FormStart(), what, GetServerTime())
+    if result == "full" then
+        ns.Say(string.format(L["You have %d appointments planned already. Cancel one first."], Appointments.MAX_PLANNED))
+        return
+    elseif result ~= "added" then
+        ns.Say(WHY_NOT[result])
+        return
+    end
+    ns.Entered(me, "A")   -- shared with the guild (Comm.lua)
+    titleBox:SetText("")
+    titleBox:ClearFocus()
+    planning = false      -- done: it's in the list below now
+    ns.RefreshWindow()
+end
+planButton:SetScript("OnClick", Plan)
+titleBox:SetScript("OnEnterPressed", Plan)
+
+---------------------------------------------------------------------------
+-- Below: the appointments, one row each
+---------------------------------------------------------------------------
+
+local listTitle = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+listTitle:SetWidth(RIGHT_W)
+listTitle:SetJustifyH("LEFT")
+listTitle:SetWordWrap(false)
+
+local scroll, content = UI.CreateScrollArea(page, RIGHT_X, INFO_Y, LIST_W, 100)
+
+local listEmpty = content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+listEmpty:SetPoint("TOPLEFT", 4, -4)
+listEmpty:SetWidth(LIST_W - 8)
+listEmpty:SetJustifyH("LEFT")
+
+local function Key(appointment)
+    return appointment.organizer .. ":" .. appointment.start
+end
+
+-- Hovering an appointment lists who gave which answer.
+local function ShowRowTooltip(row)
+    local appointment = row.appointment
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetText(ns.WhenText(appointment.start) .. "  " .. ns.WhatText(appointment))
+    for _, answer in ipairs(Appointments.ANSWERS) do
+        local names = appointment.answers[answer]
+        local who = #names > 0 and UI.NamesText(names) or "-"
+        GameTooltip:AddLine(string.format(L["%s: %s"], ns.ANSWER_TEXT[answer], who), 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
+local function ShowAnswerTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L["Click your answer again to take it back."], 1, 1, 1)
+    GameTooltip:Show()
+end
+
+-- An answer button: your answer (as the character you're playing now). The
+-- same answer again takes it back.
+local function OnAnswerClick(button)
+    local appointment, me = button.row.appointment, ns.OwnPlayerKey()
+    if not me then
+        return
+    end
+    local _, why = Appointments.Answer(ns.db.players[me], appointment.organizer, appointment.start, button.answer)
+    if why == "full" then
+        ns.Say(string.format(L["You have answered %d appointments already. Take an answer back first."],
+            Appointments.MAX_SIGNUPS))
+        return
+    end
+    ns.Entered(me, "S")
+    ns.RefreshWindow()
+end
+
+-- "Cancel" on your own appointment: the first click asks, the second cancels.
+local function OnCancelClick(button)
+    local appointment = button.row.appointment
+    if not ns.IsYours(appointment.organizer) then
+        return
+    end
+    if confirming ~= Key(appointment) then
+        confirming = Key(appointment)
+    else
+        confirming = nil
+        Appointments.Cancel(ns.db.players[appointment.organizer], appointment.start)
+        ns.Entered(appointment.organizer, "A")
+    end
+    ns.RefreshWindow()
+end
+
+local rows = {}
+
+local function GetRow(index)
+    if not rows[index] then
+        local row = UI.CreateRow(content, LIST_W, index)
+
+        -- "Tomorrow 19:00  Deadmines  planned by Anna"
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", 4, -4)
+        row.name:SetWidth(LIST_W - 8)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+
+        -- "Tank 1, Healer 0, Damage 3, Maybe 1   You: Healer"
+        row.info = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.info:SetPoint("TOPLEFT", 4, -22)
+        row.info:SetWidth(LIST_W - 8)
+        row.info:SetJustifyH("LEFT")
+        row.info:SetWordWrap(false)
+
+        row.answerButtons = {}
+        for i, answer in ipairs(Appointments.ANSWERS) do
+            local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            button:SetSize(ANSWER_W, 20)
+            button:SetPoint("TOPLEFT", 4 + (i - 1) * (ANSWER_W + 2), -40)
+            button:SetText(ns.ANSWER_TEXT[answer])
+            button.answer, button.row = answer, row
+            button:SetScript("OnClick", OnAnswerClick)
+            button:SetScript("OnEnter", ShowAnswerTooltip)
+            button:SetScript("OnLeave", UI.HideTooltip)
+            row.answerButtons[answer] = button
+        end
+
+        row.cancel = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.cancel:SetSize(110, 20)
+        row.cancel:SetPoint("TOPRIGHT", -4, -40)
+        row.cancel.row = row
+        row.cancel:SetScript("OnClick", OnCancelClick)
+
+        row:SetScript("OnEnter", ShowRowTooltip)
+        row:SetScript("OnLeave", UI.HideTooltip)
+        rows[index] = row
+    end
+    return rows[index]
+end
+
+local function FillRow(row, appointment)
+    row.appointment = appointment
+    local me = ns.OwnPlayerKey()
+    local mine = me and Appointments.AnswerOf(ns.db.players[me], appointment.organizer, appointment.start)
+
+    row.name:SetText("|cffffd100" .. ns.WhenText(appointment.start) .. "|r  " .. ns.WhatText(appointment)
+        .. "  |cff999999" .. string.format(L["planned by %s"], UI.PlayerText(appointment.organizer)) .. "|r")
+    local text = ns.CountText(appointment)
+    if mine then
+        text = text .. "   |cff40ff40" .. string.format(L["You: %s"], ns.ANSWER_TEXT[mine]) .. "|r"
+    end
+    row.info:SetText(text)
+    row.selected:SetShown(mine ~= nil and mine ~= "N")   -- gold: you're coming
+
+    for answer, button in pairs(row.answerButtons) do
+        button:SetShown(me ~= nil)
+        if answer == mine then
+            button:LockHighlight()     -- your answer stays lit
+        else
+            button:UnlockHighlight()
+        end
+    end
+    row.cancel:SetShown(ns.IsYours(appointment.organizer))
+    row.cancel:SetText(confirming == Key(appointment) and L["Really cancel?"] or L["Cancel"])
+end
+
+---------------------------------------------------------------------------
+-- Filling it in
+---------------------------------------------------------------------------
+
+-- A player's cell in the next 7 days: their exception for that date if
+-- there is one, else their usual week ("usually").
+local function ShowDayCell(cell, player, day, now)
+    local exception = Planner.DayException(player, day, cell.blockID, now)
+    if exception == true then
+        cell.fill:SetColorTexture(0.1, 0.6, 0.1, 0.9)
+        cell.text:SetText(L["free"])
+    elseif exception == false then
+        cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+        cell.text:SetText("|cff999999" .. L["not"] .. "|r")
+    elseif Planner.IsFree(player, day.weekday, cell.blockID) then
+        cell.fill:SetColorTexture(0.1, 0.3, 0.1, 0.9)
+        cell.text:SetText("|cffb0d0b0" .. L["usually"] .. "|r")
+    else
+        cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+        cell.text:SetText("")
+    end
+end
+
+local function RefreshGrid()
+    local now = GetServerTime()
+    local days = NextDays()
+    viewButton:SetText(showWeek and L["Next 7 days"] or L["Usual week"])
+    for column, label in ipairs(dayLabels) do
+        if showWeek then
+            label:SetText(ns.DAYS[column])
+        elseif column == 1 then
+            label:SetText(L["Today"])
+        else
+            label:SetText(DateText(days[column], true))
+        end
+    end
+    -- Someone else's days don't take the mouse: no highlight, nothing to click.
+    local clickable = UI.selectedName == nil or ShowsYours()
+    for _, cell in ipairs(cells) do
+        cell:EnableMouse(clickable)
+        if UI.selectedName then
+            local player = ns.db.players[UI.selectedName]
+            if not showWeek then
+                ShowDayCell(cell, player, days[cell.day], now)
+            elseif Planner.IsFree(player, cell.day, cell.blockID) then
+                cell.fill:SetColorTexture(0.1, 0.6, 0.1, 0.9)
+                cell.text:SetText(L["free"])
+            else
+                cell.fill:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+                cell.text:SetText("")
+            end
+            cell.border:Hide()
+        else
+            local count = #FreeThen(cell.day, cell.blockID)
+            local r, g, b = CountColor(count)
+            cell.fill:SetColorTexture(r, g, b, 0.9)
+            cell.text:SetText(count > 0 and tostring(count) or "")
+            cell.border:SetShown(IsPicked(cell))
+        end
+    end
+end
+
+-- What the line under the days says for one player: how to fill in yours,
+-- or where someone else's came from.
+local function PlayerInfoText(name)
+    local player = ns.db.players[name]
+    local now = GetServerTime()
+    if ns.IsYours(name) then
+        if Planner.NeedsReview(player, now) then
+            return L["Your times and dungeons are over 30 days old and don't count for Everyone. Still right?"]
+        elseif not showWeek then
+            return L["Click a time to say you're free (or not) on that date only. 'usually': from your usual week."]
+        end
+        return L["Click the times you can usually play. Guild members with IPforEVER see them."]
+    end
+    local shared = math.max(player.slotsTime or 0, player.daysTime or 0)
+    if shared > 0 then
+        -- Shared by their own addon: how long ago they last changed it.
+        local age = Sharing.AgeText(now - shared, L)
+        if Planner.IsOld(shared, now) then
+            return "|cff999999" .. string.format(L["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."],
+                UI.ShortName(name), age) .. "|r"
+        end
+        return "|cff80c0ff" .. string.format(L["Shared by %s's own IPforEVER, %s."], UI.ShortName(name), age) .. "|r"
+    end
+    return string.format(L["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."],
+        UI.ShortName(name))
+end
+
+local function RefreshInfo()
+    local now = GetServerTime()
+    -- The "Still right" button, only on your own page when your entries got old.
+    local review = ShowsYours() and Planner.NeedsReview(ns.db.players[UI.selectedName], now)
+    stillRight:SetShown(review)
+    info:SetWidth(review and RIGHT_W - STILL_RIGHT_W - 8 or RIGHT_W)
+    if UI.selectedName then
+        info:SetText(PlayerInfoText(UI.selectedName))
+    elseif planning then
+        local start = FormStart()
+        local names = FreeAt(start)
+        if #names == 0 then
+            info:SetText(string.format(L["%s: nobody is free."], ns.WhenText(start)))
+        else
+            info:SetText(string.format(L["%s, %d free: %s"], ns.WhenText(start), #names, UI.NamesText(names)))
+        end
+    else
+        local best, bestWhen
+        if showWeek then
+            best = Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS, now)[1]
+            bestWhen = best and ns.DAYS[best.day] .. " " .. ns.BlockLabel(best.blockID)
+        else
+            best = Planner.BestDays(ns.db.players, NextDays(), ns.BLOCKS, now)[1]
+            bestWhen = best and DateText(best.day) .. " " .. ns.BlockLabel(best.blockID)
+        end
+        if best then
+            info:SetText(string.format(L["Best time so far: %s, %d free. Click a time to plan it."], bestWhen, #best.names))
+        elseif Planner.BestSlots(ns.db.players, #ns.DAYS, ns.BLOCKS)[1] then
+            -- There are times, but all of them are old.
+            info:SetText(L["Nobody has entered times in the last 30 days. Click your name on the left to enter yours."])
+        else
+            info:SetText(L["Nobody has shared times yet. Click your name on the left to enter yours."])
+        end
+    end
+end
+
+-- The title above the appointments, and what the list says when it's empty.
+local function ListTexts(name)
+    if not name then
+        return L["What's planned"], L["Nothing planned yet. Click a time above to plan a dungeon run or a meetup."]
+    end
+    local short = UI.ShortName(name)
+    local titleText = name == ns.OwnPlayerKey() and L["Your appointments"] or string.format(L["%s's appointments"], short)
+    if ns.IsYours(name) then
+        return titleText, L["Nothing planned. To plan something, click Everyone on the left, then a time."]
+    end
+    return titleText, string.format(L["%s hasn't planned anything, and isn't coming to anything yet."], short)
+end
+
+local function RefreshList(top)
+    local name = UI.selectedName
+    local list = Appointments.Upcoming(ns.db.players, GetServerTime(), name)
+    local titleText, emptyText = ListTexts(name)
+    listTitle:ClearAllPoints()
+    listTitle:SetPoint("TOPLEFT", RIGHT_X, top)
+    listTitle:SetText(titleText)
+    top = top - TITLE_H
+
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", RIGHT_X, top)
+    scroll:SetSize(LIST_W, WINDOW_H + top - 16)
+
+    local y = 0
+    for i, appointment in ipairs(list) do
+        local row = GetRow(i)
+        FillRow(row, appointment)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetHeight(APPOINTMENT_H)
+        row:Show()
+        y = y + APPOINTMENT_H
+    end
+    for i = #list + 1, #rows do
+        rows[i]:Hide()
+    end
+    listEmpty:SetText(emptyText)
+    listEmpty:SetShown(#list == 0)
+    UI.SetContentHeight(scroll, content, y)
+end
+
+-- UI.lua calls this whenever the window redraws while this tab is open.
+function page:Refresh()
+    planning = planning and UI.selectedName == nil
+    RefreshGrid()
+    RefreshInfo()
+    -- Below the line: the form (while planning), then the appointments.
+    local top = INFO_Y - math.max(info:GetStringHeight(), 14) - 8
+    planner:SetShown(planning)
+    if planning then
+        planner:ClearAllPoints()
+        planner:SetPoint("TOPLEFT", RIGHT_X, top)
+        RefreshForm()
+        top = top - FORM_H
+    else
+        titleBox:ClearFocus()
+    end
+    RefreshList(top)
+end

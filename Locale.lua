@@ -54,10 +54,6 @@ Locale.TRANSLATIONS.deDE = {
         "Beste Zeit bisher: %s, %d frei. Klicke auf eine Zeit, um sie zu planen.",
     ["Nobody has shared times yet. Click your name on the left to enter yours."] =
         "Noch niemand hat Zeiten geteilt. Klicke links auf deinen Namen, um deine einzutragen.",
-    ["%s hasn't shared any times or dungeons yet. Each player enters their own, in their own IPforEVER."] =
-        "%s hat noch keine Zeiten oder Dungeons geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
-    ["Click the times you can usually play, and tick the dungeons you still need. Guild members with IPforEVER see them."] =
-        "Klicke die Zeiten an, zu denen du meistens spielen kannst, und hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
     ["Dungeons %s still needs (click to tick)"] = "Offene Dungeons von %s (klicken zum Abhaken)",
     ["Dungeons %s still needs"] = "Offene Dungeons von %s",
     ["%s has no dungeons ticked."] = "%s hat keine Dungeons abgehakt.",
@@ -146,24 +142,29 @@ Locale.TRANSLATIONS.deDE = {
     ["... and %d more you could help with. Open /ip to see them."] =
         "... und %d weitere, bei denen du helfen kannst. Öffne /ip, um sie zu sehen.",
 
-    -- Appointments tab (AppointmentsTab.lua, and the button on the Dungeons tab)
-    ["Appointments"] = "Termine",
+    -- Times & Appointments tab (TimesTab.lua) and appointments in chat (AppointmentsChat.lua)
+    ["Times & Appointments"] = "Zeit & Termine",
+    ["Click your answer again to take it back."] = "Klicke deine Antwort noch einmal an, um sie zurückzunehmen.",
+    ["Nothing planned yet. Click a time above to plan a dungeon run or a meetup."] =
+        "Noch nichts geplant. Klicke oben eine Zeit an, um einen Dungeon-Run oder ein Treffen zu planen.",
+    ["Nothing planned. To plan something, click Everyone on the left, then a time."] =
+        "Nichts geplant. Zum Planen klicke links auf Alle, dann auf eine Zeit.",
+    ["Click the times you can usually play. Guild members with IPforEVER see them."] =
+        "Klicke die Zeiten an, zu denen du meistens spielen kannst. Gildenmitglieder mit IPforEVER sehen sie.",
+    ["%s hasn't shared any times yet. Each player enters their own, in their own IPforEVER."] =
+        "%s hat noch keine Zeiten geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
+    ["Tick the dungeons you still need. Guild members with IPforEVER see them."] =
+        "Hake die Dungeons ab, die dir noch fehlen. Gildenmitglieder mit IPforEVER sehen sie.",
+    ["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."] =
+        "%s hat noch keine Dungeons geteilt. Die trägt jeder selbst ein, in seinem eigenen IPforEVER.",
     ["What's planned"] = "Was geplant ist",
     ["Your appointments"] = "Deine Termine",
     ["%s's appointments"] = "Termine von %s",
-    ["Nothing planned yet. To plan a dungeon run or a meetup, click your name on the left."] =
-        "Noch ist nichts geplant. Um einen Dungeon-Run oder ein Treffen zu planen, klicke links auf deinen Namen.",
-    ["Answer with the buttons under an appointment; click your answer again to take it back. To plan one, click your name on the left."] =
-        "Antworte mit den Knöpfen unter einem Termin; noch einmal klicken nimmt die Antwort zurück. Um selbst einen zu planen, klicke links auf deinen Namen.",
-    ["Plan a dungeon run or a meetup: pick the day and time, then a dungeon or a title of your own. Guild members with IPforEVER see it. Below: what you planned, and what you're coming to."] =
-        "Plane einen Dungeon-Run oder ein Treffen: Wähle Tag und Uhrzeit, dann einen Dungeon oder einen eigenen Titel. Gildenmitglieder mit IPforEVER sehen ihn. Darunter: was du geplant hast und wo du dabei bist.",
     ["%s hasn't planned anything, and isn't coming to anything yet."] = "%s hat noch nichts geplant und ist noch nirgends dabei.",
-    ["What %s planned, and what they're coming to."] = "Was %s geplant oder zugesagt hat.",
     ["When:"] = "Wann:",
     ["What:"] = "Was:",
     ["Title:"] = "Titel:",
     ["Plan"] = "Planen",
-    ["Plan this time"] = "Termin planen",
     ["Today"] = "Heute",
     ["Tomorrow"] = "Morgen",
     ["a dungeon"] = "ein Dungeon",

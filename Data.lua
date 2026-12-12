@@ -14,7 +14,7 @@ local L = ns.L
 -- The weekly grid: days across, time blocks down.
 -- Change the labels to suit your guild. Keep the ids: they are what gets saved.
 ns.DAYS = { L["Mon"], L["Tue"], L["Wed"], L["Thu"], L["Fri"], L["Sat"], L["Sun"] }
--- hour: when the block starts, for an appointment planned from the grid (AppointmentsTab.lua).
+-- hour: when the block starts, for an appointment planned from the grid (TimesTab.lua).
 ns.BLOCKS = {
     { id = "afternoon", label = "14-18", hour = 14 },
     { id = "evening",   label = "18-21", hour = 18 },
@@ -104,6 +104,12 @@ function ns.InitData()
     -- The saved file is the same for all characters of your account, so this
     -- fills up as you play them. See ns.IsYours.
     IPforEVERDB.yourCharacters = IPforEVERDB.yourCharacters or {}
+    -- The window remembers its tab by number. The tabs changed places (Times &
+    -- Appointments came first, Professions last): start on the first one once.
+    if IPforEVERDB.tabOrder ~= 2 then
+        IPforEVERDB.tab = nil
+        IPforEVERDB.tabOrder = 2
+    end
     ns.db = IPforEVERDB
 end
 

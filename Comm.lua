@@ -83,7 +83,7 @@ function ns.StartSharing()
     -- records arrive in a moment, as answers to the request below.
     Sharing.DropHandEntries(ns.db.players, ns.YourCharacters())
     -- Your promises to wishes that closed while you were away (WishesTab.lua),
-    -- and your appointments and answers that are over (AppointmentsTab.lua).
+    -- and your appointments and answers that are over (AppointmentsChat.lua).
     ns.WishesChanged()
     ns.AppointmentsChanged()
     for _, kind in ipairs(Sharing.KIND_ORDER) do

@@ -24,7 +24,7 @@ local function DefineTests(Planner, test, expect)
         }
     end
 
-    local BLOCKS = { { id = "afternoon" }, { id = "evening" }, { id = "late" } }
+    local BLOCKS = { { id = "afternoon", hour = 14 }, { id = "evening", hour = 18 }, { id = "late", hour = 21 } }
 
     local DEADMINES = { id = 799, name = "Deadmines", minLevel = 17, maxLevel = 24 }
     local WAILING   = { id = 796, name = "Wailing Caverns", minLevel = 17, maxLevel = 24 }
@@ -170,6 +170,24 @@ local function DefineTests(Planner, test, expect)
         expect(days[1].weekday, (today.wday + 5) % 7 + 1)   -- Monday = 1, like the grid
         local inAWeek = date("*t", time({ year = today.year, month = today.month, day = today.day + 6, hour = 12 }))
         expect({ days[7].day, days[7].month, days[7].offset }, { inAWeek.day, inAWeek.month, 6 })
+    end)
+
+    test("DayAt: the date of a time, like NextDays has it, also further ahead", function()
+        local days = Planner.NextDays(NOW, 7, date, time)
+        local today = date("*t", NOW)
+        local function At(ahead, hour)
+            return time({ year = today.year, month = today.month, day = today.day + ahead, hour = hour, min = 30 })
+        end
+        expect(Planner.DayAt(At(3, 19), NOW, date, time), days[4])
+        expect(Planner.DayAt(At(0, 23), NOW, date, time), days[1])
+        expect(Planner.DayAt(At(10, 9), NOW, date, time).offset, 10)
+    end)
+
+    test("BlockAt: the time block a time of day falls in, or nil before the first", function()
+        expect(Planner.BlockAt(14, 0, BLOCKS), "afternoon")
+        expect(Planner.BlockAt(19, 30, BLOCKS), "evening")
+        expect(Planner.BlockAt(23, 30, BLOCKS), "late")
+        expect(Planner.BlockAt(9, 0, BLOCKS), nil)
     end)
 
     test("IsFreeOn: the usual week, unless that date says otherwise", function()
