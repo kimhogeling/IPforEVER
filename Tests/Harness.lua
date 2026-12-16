@@ -47,7 +47,7 @@ end
 
 -- Runs the tests of every suite, and reports with print.
 -- A suite is the thing to test and the function that sets up its tests:
---   RunTests({ { Planner, DefinePlannerTests }, { Professions, DefineProfessionsTests } }, print)
+--   RunTests({ { Planner, DefinePlannerTests }, { Sharing, DefineSharingTests } }, print)
 -- Returns how many passed and how many failed.
 local function RunTests(suites, print)
     local tests = {}

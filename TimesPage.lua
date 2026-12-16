@@ -1,6 +1,6 @@
--- TimesTab.lua
--- The Times & Appointments tab, the first one: who is free when, what they
--- want to do, and what's planned. Doing things together starts here.
+-- TimesPage.lua
+-- The window's right-hand side: who is free when, what they want to do, and
+-- what's planned. Doing things together starts here.
 --
 -- At the top, the evenings (ns.BLOCKS: from 20:00), in two views. "Next 7 days" (the one it opens with):
 -- today and the six days after it, with their dates. "Usual week": Monday to
@@ -50,7 +50,7 @@ local ANSWER_W = 66
 local STEP = 30                                                -- the form's minutes go in steps of 30
 local LAST_DAY = math.floor(Appointments.AHEAD / 86400) - 1   -- 13: plan within two weeks
 
-local page = UI.CreatePage(L["Times & Appointments"])
+local page = UI.CreatePage()
 
 ---------------------------------------------------------------------------
 -- What the page shows right now
@@ -447,7 +447,7 @@ local dayText = ValueText(80, 0, 100)
 local clockText = ValueText(242, 0, 50)
 local whatText = ValueText(80, -28, 140)
 
--- Named, like the wish boxes: InputBoxTemplate wants a name in some game versions, and the tests find it by it.
+-- Named: InputBoxTemplate wants a name in some game versions, and the tests find it by it.
 local titleBox = CreateFrame("EditBox", "IPforEVERAppointmentTitle", planner, "InputBoxTemplate")
 titleBox:SetSize(130, 20)
 titleBox:SetPoint("TOPLEFT", 262, -29)
@@ -939,7 +939,7 @@ local function RefreshList(top)
     UI.SetContentHeight(scroll, content, y)
 end
 
--- UI.lua calls this whenever the window redraws while this tab is open.
+-- UI.lua calls this whenever the window redraws.
 function page:Refresh()
     planning = planning and UI.selectedName == nil
     RefreshGrid()

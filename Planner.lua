@@ -40,7 +40,7 @@ end
 -- Old free times and dungeons
 -- Someone who stopped playing months ago still has their week saved, and
 -- everyone passes it on. So for Everyone, free times and dungeons count only
--- for KEEP after their player last changed them (like wishes, see Wishes.lua).
+-- for KEEP after their player last changed them.
 ---------------------------------------------------------------------------
 
 Planner.KEEP = 30 * 24 * 60 * 60   -- 30 days, in seconds

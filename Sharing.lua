@@ -6,20 +6,16 @@
 -- actual sending and receiving in the game.
 --
 -- Five kinds of records are shared, each with a time of its own:
---   P  a player's professions, as their own game read them   (professions, professionsTime)
---   T  the times a player can usually play                   (slots, slotsTime)
---   N  the dungeons a player still needs                     (needs, needsTime)
---   W  what a player wishes for (see Wishes.lua)              (wishes, wishesTime)
---   B  what a player promised to bring for others' wishes     (promises, promisesTime)
+--   T  the evenings a player can usually play                (slots, slotsTime)
+--   N  the dungeons a player wants to do                      (needs, needsTime)
 --   A  the appointments a player planned (see Appointments.lua) (appointments, appointmentsTime)
 --   S  a player's answers to appointments: tank, healer, ...   (signups, signupsTime)
 --   D  free (or not) on a date of the next 7 days (see Planner.lua) (days, daysTime)
 --
 -- How it works:
---   * Each player's own game reads their professions (Data.lua) and shares
---     them, with the time they were read. Free times, dungeons and wishes are
---     shared when you enter them for yourself (Sharing.Entered). Nobody enters
---     them for someone else: only they know for sure.
+--   * Free times, dungeons, appointments and answers are shared when you
+--     enter them for yourself (Sharing.Entered). Nobody enters them for
+--     someone else: only they know for sure.
 --   * Every addon keeps the newest records it has seen of everyone, and
 --     passes them on. So you get Anna's even if you never play at the same
 --     time as her: anyone who was online with her can pass hers on to you.
@@ -30,17 +26,11 @@
 --     broken: it's turned away, so it can't win forever.
 --
 -- The messages are short lines of text, fields split by tabs:
---   P <name> <time> <id>:<skill>:<max>,...   a player's professions, e.g.
---                                            "P	Halsin Pierog	1796000000	129:50:75,165:89:150"
 --   T <name> <time> <block>=<days>;...       when a player is usually free, e.g. Tuesday and
 --                                            Thursday evenings, Friday late:
 --                                            "T	Halsin Pierog	1796000000	evening=24;late=5"
---   N <name> <time> <dungeon>,...            the dungeons a player still needs (Group Finder IDs):
+--   N <name> <time> <dungeon>,...            the dungeons a player wants to do (Group Finder IDs):
 --                                            "N	Halsin Pierog	1796000000	799,1982"
---   W <name> <time> <item>:<count>,...       a player's wishes: 5 Rage Potions, 20 Mageroyal:
---                                            "W	Ben Jones	1796000000	785:20,5631:5"
---   B <name> <time> <wisher>:<item>;...      what a player promised to bring, to whom:
---                                            "B	Anna Smith	1796000000	Ben Jones:5631"
 --   A <name> <time> <start>:d<dungeon>;...   a player's appointments: when they start, and a
 --                   <start>:t<title>;...     dungeon (Group Finder ID) or a title of their own:
 --                                            "A	Anna Smith	1796000000	1796050800:d799;1796137200:tGuild outing"
@@ -51,6 +41,10 @@
 --                                            evening, not on the 4th: "D	Halsin Pierog	1796000000	evening=1204-,1205+"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
+--
+-- Versions before 0.9 also shared professions (P), wishes (W) and promises
+-- to bring them (B). Those letters are unknown now, so such messages are
+-- ignored; never use them again for something else.
 
 local _, ns = ...   -- in the game: the addon's name and shared table; outside: nothing
 
@@ -105,39 +99,6 @@ end
 -- What each kind of record carries, as text and back
 -- Each Read returns nil if anything is off, so a broken message does no harm.
 ---------------------------------------------------------------------------
-
--- { [165] = { max = 150, skill = 89 }, [129] = ... } -> "129:50:75,165:89:150", the IDs in order.
-local function ProfessionsText(professions)
-    local ids = {}
-    for id in pairs(professions or {}) do
-        table.insert(ids, id)
-    end
-    table.sort(ids)
-    local parts = {}
-    for _, id in ipairs(ids) do
-        local entry = professions[id]
-        table.insert(parts, id .. ":" .. (entry.skill or 0) .. ":" .. entry.max)
-    end
-    return table.concat(parts, ",")
-end
-
--- "165:89:150,129:50:75" -> { [165] = { max = 150, skill = 89 }, ... }
-local function ReadProfessions(text)
-    local professions = {}
-    local parts = Split(text, ",")
-    if #parts > 20 then
-        return nil   -- far more than this game has: not ours
-    end
-    for _, part in ipairs(parts) do
-        local idText, skillText, maxText = part:match("^(%d+):(%d+):(%d+)$")
-        local id, skill, max = WholeNumber(idText), WholeNumber(skillText), WholeNumber(maxText)
-        if not (id and skill and max) or skill > max then
-            return nil
-        end
-        professions[id] = { max = max, skill = skill }
-    end
-    return professions
-end
 
 -- { ["2:evening"] = true, ["4:evening"] = true, ["5:late"] = true } -> "evening=24;late=5":
 -- for each time block (A to Z), the days it's free (Monday = 1).
@@ -207,82 +168,6 @@ local function ReadNeeds(text)
         needs[id] = true
     end
     return needs
-end
-
--- The most wishes and promises one player can have (the same as in Wishes.lua),
--- and how many of an item one may wish for.
-local MAX_WISHES, MAX_PROMISES, MAX_COUNT = 12, 5, 200
-
--- { [5631] = 5, [785] = 20 } -> "785:20,5631:5", smallest item ID first.
-local function WishesText(wishes)
-    local ids = {}
-    for id in pairs(wishes or {}) do
-        table.insert(ids, id)
-    end
-    table.sort(ids)
-    local parts = {}
-    for _, id in ipairs(ids) do
-        table.insert(parts, id .. ":" .. wishes[id])
-    end
-    return table.concat(parts, ",")
-end
-
--- "785:20,5631:5" -> { [785] = 20, [5631] = 5 }
-local function ReadWishes(text)
-    local wishes = {}
-    local parts = Split(text, ",")
-    if #parts > MAX_WISHES then
-        return nil
-    end
-    for _, part in ipairs(parts) do
-        local idText, countText = part:match("^(%d+):(%d+)$")
-        local id, count = WholeNumber(idText), WholeNumber(countText)
-        if not (id and count) or count < 1 or count > MAX_COUNT then
-            return nil
-        end
-        wishes[id] = count
-    end
-    return wishes
-end
-
--- { ["Ben Jones"] = { [5631] = true } } -> "Ben Jones:5631": by wisher A to Z, then item ID.
-local function PromisesText(promises)
-    local wishers = {}
-    for wisher in pairs(promises or {}) do
-        table.insert(wishers, wisher)
-    end
-    table.sort(wishers, NameLess)
-    local parts = {}
-    for _, wisher in ipairs(wishers) do
-        local ids = {}
-        for id in pairs(promises[wisher]) do
-            table.insert(ids, id)
-        end
-        table.sort(ids)
-        for _, id in ipairs(ids) do
-            table.insert(parts, wisher .. ":" .. id)
-        end
-    end
-    return table.concat(parts, ";")
-end
-
--- "Ben Jones:5631;Carl:785" -> { ["Ben Jones"] = { [5631] = true }, Carl = { [785] = true } }
-local function ReadPromises(text)
-    local promises = {}
-    local parts = Split(text, ";")
-    if #parts > MAX_PROMISES then
-        return nil
-    end
-    for _, part in ipairs(parts) do
-        local wisher, idText = part:match("^(.+):(%d+)$")
-        local id = WholeNumber(idText)
-        if not (wisher and id) then
-            return nil
-        end
-        promises[wisher] = promises[wisher] or {}
-        promises[wisher][id] = true
-    end
-    return promises
 end
 
 -- The most appointments one player can have planned, and answers one player
@@ -427,27 +312,23 @@ local function ReadDays(text)
 end
 
 -- Where each kind lives in a saved player, and how it's written.
--- fromGame: your own game reads it, so nobody else can tell you yours.
 local KINDS = {
-    P = { data = "professions", time = "professionsTime", Text = ProfessionsText, Read = ReadProfessions, fromGame = true },
     T = { data = "slots",       time = "slotsTime",       Text = SlotsText,       Read = ReadSlots },
     N = { data = "needs",       time = "needsTime",       Text = NeedsText,       Read = ReadNeeds },
-    W = { data = "wishes",      time = "wishesTime",      Text = WishesText,      Read = ReadWishes },
-    B = { data = "promises",    time = "promisesTime",    Text = PromisesText,    Read = ReadPromises },
     A = { data = "appointments", time = "appointmentsTime", Text = AppointmentsText, Read = ReadAppointments },
     S = { data = "signups",     time = "signupsTime",     Text = SignupsText,     Read = ReadSignups },
     D = { data = "days",        time = "daysTime",        Text = DaysText,        Read = ReadDays },
 }
-local KIND_ORDER = { "P", "T", "N", "W", "B", "A", "S", "D" }
+local KIND_ORDER = { "T", "N", "A", "S", "D" }
 
--- Every kind of record, in the order they're sent: { "P", "T", "N", "W", "B", "A", "S", "D" }.
+-- Every kind of record, in the order they're sent: { "T", "N", "A", "S", "D" }.
 Sharing.KIND_ORDER = KIND_ORDER
 
 ---------------------------------------------------------------------------
 -- The messages
 ---------------------------------------------------------------------------
 
--- The line that shares a player's record of one kind ("P", "T" or "N"), and the
+-- The line that shares a player's record of one kind ("T", "N", ...), and the
 -- record's time. Nil if it was entered by hand, if (given the realm's clock
 -- "now") it's dated in the future, or if it's too long for one message.
 function Sharing.Encode(kind, name, player, now)
@@ -469,7 +350,7 @@ function Sharing.EncodeRequest(id)
 end
 
 -- Reads a line another addon sent. Returns
---   { kind = "P", owner = "Anna", time = 1796000000, data = { professions } }   (or "T", "N")
+--   { kind = "T", owner = "Anna", time = 1796000000, data = { free times } }   (or "N", "A", ...)
 --   { kind = "R", id = "4711" }
 -- or nil for anything broken or unknown, so a bad message can't do harm.
 function Sharing.Decode(text)
@@ -505,7 +386,7 @@ end
 --   "corrected"  it's about you, and wrong: your own record now has a newer
 --                time, so send it again and it wins everywhere
 --   "future"     dated too far ahead to be real: made up or broken, so ignore it
---   "ignored"    not someone in our list, or professions about you before your game has read yours
+--   "ignored"    not someone in our list
 function Sharing.Apply(players, message, me, now)
     local info = KINDS[message.kind]
     if FromTheFuture(message.time, now) then
@@ -531,8 +412,6 @@ function Sharing.Apply(players, message, me, now)
         -- theirs (and not before now), so the others take yours instead.
         player[info.time] = math.max(now, message.time + 1)
         return "corrected"
-    elseif message.owner == me and info.fromGame then
-        return "ignored"   -- your game hasn't read them yet: it will, and nothing else knows better
     end
     -- Anyone else's (or your free times and dungeons, when this computer has
     -- none of yours, like a new computer: the guild's copy is all there is).
@@ -548,8 +427,8 @@ function Sharing.Apply(players, message, me, now)
 end
 
 -- Every record we can pass on: those that came from the player themselves,
--- of guild members, A to Z by name, then by kind (professions, times, dungeons, wishes, promises):
---   { { kind = "P", name = "Anna" }, { kind = "T", name = "Anna" }, ... }
+-- of guild members, A to Z by name, then by kind (KIND_ORDER):
+--   { { kind = "T", name = "Anna" }, { kind = "N", name = "Anna" }, ... }
 function Sharing.AllShared(players)
     local names = {}
     for name, player in pairs(players) do
@@ -573,8 +452,8 @@ end
 -- Entering free times and dungeons in the window
 ---------------------------------------------------------------------------
 
--- Call after changing a player's free times ("T"), dungeons ("N"), wishes ("W")
--- or promises ("B") in the window.
+-- Call after changing a player's free times ("T"), dungeons ("N"), dates ("D"),
+-- appointments ("A") or answers ("S") in the window.
 -- isYours: the player is you (or another of your characters). Then it gets a
 -- time, later than its last one, so it's shared and wins. Otherwise it's
 -- entered by hand: not shared, and replaced when their own record arrives.
@@ -595,7 +474,7 @@ function Sharing.ClaimOldEntries(player, now)
     local changed = false
     for _, kind in ipairs(KIND_ORDER) do
         local info = KINDS[kind]
-        if not info.fromGame and not player[info.time] and next(player[info.data] or {}) ~= nil then
+        if not player[info.time] and next(player[info.data] or {}) ~= nil then
             player[info.time] = now
             changed = true
         end
@@ -603,8 +482,8 @@ function Sharing.ClaimOldEntries(player, now)
     return changed
 end
 
--- Before version 0.7, anyone could enter anyone's free times, dungeons and
--- professions in the window. Those entries were never shared, and only the
+-- Before version 0.7, anyone could enter anyone's free times and dungeons
+-- (and professions) in the window. Those entries were never shared, and only the
 -- players themselves know for sure. Now each player enters only their own, so
 -- this removes what was entered by hand (no time) for others. What they shared
 -- themselves stays, and so does everything of yours (yours: { [name] = true }).
@@ -625,13 +504,31 @@ function Sharing.DropHandEntries(players, yours)
     return dropped
 end
 
+-- Versions before 0.9 also kept professions, wishes, promises to bring them,
+-- and what your characters can craft. This removes all of that from the saved
+-- players. Returns true if anything was removed.
+local REMOVED_FIELDS = { "professions", "professionsTime", "wishes", "wishesTime",
+                         "promises", "promisesTime", "crafts" }
+function Sharing.DropRemovedKinds(players)
+    local dropped = false
+    for _, player in pairs(players) do
+        for _, field in ipairs(REMOVED_FIELDS) do
+            if player[field] ~= nil then
+                player[field] = nil
+                dropped = true
+            end
+        end
+    end
+    return dropped
+end
+
 ---------------------------------------------------------------------------
 -- The outbox: messages waiting to be sent
 -- The server only allows a few addon messages per second, so they wait in
 -- line and Comm.lua sends one at a time. Each one has a time ("at") before
 -- which it may not go: answers wait a moment, so if another guild member
 -- answers first, we can drop ours (see Heard).
---   message: { kind = "P", owner = "Anna", time = 1796000000, text = "P\t..." }, or { text = "R\t..." }
+--   message: { kind = "T", owner = "Anna", time = 1796000000, text = "T\t..." }, or { text = "R\t..." }
 ---------------------------------------------------------------------------
 
 function Sharing.NewOutbox()

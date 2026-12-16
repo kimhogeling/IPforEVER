@@ -51,11 +51,6 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")          -- you are in the world, saved data is loaded
 events:RegisterEvent("PLAYER_GUILD_UPDATE")   -- your guild info arrived or changed
 events:RegisterEvent("GUILD_ROSTER_UPDATE")   -- the server sent (part of) the guild roster
-events:RegisterEvent("SKILL_LINES_CHANGED")   -- you learned a profession or gained a skill point
--- Your profession window opened, or its recipes changed. pcall: the game
--- refuses events it doesn't know, and a missing one shouldn't stop the addon.
-pcall(events.RegisterEvent, events, "TRADE_SKILL_SHOW")
-pcall(events.RegisterEvent, events, "TRADE_SKILL_LIST_UPDATE")
 
 events:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
@@ -71,19 +66,8 @@ events:SetScript("OnEvent", function(self, event)
     elseif event == "GUILD_ROSTER_UPDATE" and ns.db then
         -- "and ns.db": this event can come before PLAYER_LOGIN, before our data is ready.
         ns.ReadRoster()
-        ns.ReadOwnProfessions()   -- you may have just been added to the player list
         ns.StartSharing()         -- once per login: share yours, ask for the others'
         ns.RefreshWindow()
-    elseif event == "SKILL_LINES_CHANGED" and ns.db then
-        if ns.ReadOwnProfessions() then
-            ns.RefreshWindow()
-        end
-    elseif (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE") and ns.db then
-        -- What can you make now? Maybe something a guild member wishes for (WishesTab.lua).
-        if ns.ReadOwnRecipes() then
-            ns.TellWishesForYou()
-            ns.RefreshWindow()
-        end
     end
 end)
 
@@ -109,9 +93,7 @@ SlashCmdList["IPFOREVER"] = function(msg)
         ns.RunTests({
             { { Locale = ns.Locale }, ns.DefineLocaleTests },
             { ns.Planner, ns.DefinePlannerTests },
-            { ns.Professions, ns.DefineProfessionsTests },
             { ns.Sharing, ns.DefineSharingTests },
-            { ns.Wishes, ns.DefineWishesTests },
             { ns.Appointments, ns.DefineAppointmentsTests },
         }, ns.Say)
     else

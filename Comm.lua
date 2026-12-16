@@ -1,7 +1,6 @@
 -- Comm.lua
--- Sends and receives the guild's professions, free times, dungeons, wishes,
--- promises, appointments and answers to them. The
--- rules (what the messages look like, which data wins) are in Sharing.lua;
+-- Sends and receives the guild's free times, dungeons, appointments and
+-- answers to them. The rules (what the messages look like, which data wins) are in Sharing.lua;
 -- this file talks to the game.
 --
 -- The messages go over the guild's hidden addon channel: nobody sees them in
@@ -14,7 +13,7 @@ local PREFIX = Sharing.PREFIX
 
 local SEND_EVERY = 2             -- seconds between two messages: the server allows only about ten in ten seconds
 local REST_WHEN_TOO_FAST = 15    -- seconds to wait when the game says we're sending too fast
-local OWN_DELAY = 30             -- your own changes wait a little, so a run of skill-ups goes out as one message
+local OWN_DELAY = 30             -- your own changes wait a little, so a run of clicks goes out as one message
 
 local outbox = Sharing.NewOutbox()
 local started = false
@@ -35,7 +34,7 @@ local function AnswerDelay()
     return math.random(2, 8)
 end
 
--- Puts a player's record of one kind ("P", "T", "N", "W" or "B", see Sharing.lua) in
+-- Puts a player's record of one kind ("T", "N", "A", "S" or "D", see Sharing.lua) in
 -- line, to be sent "delay" seconds from now. Nothing happens for data without
 -- a time: that isn't shared.
 local function QueueRecord(kind, name, delay)
@@ -57,8 +56,8 @@ function ns.ShareYours(kind, name, delay)
     end
 end
 
--- Call after your free times ("T"), dungeons ("N"), wishes ("W") or promises
--- ("B") were changed in the window, or another of your characters'. They're
+-- Call after your free times ("T"), dungeons ("N"), dates ("D"), appointments
+-- ("A") or answers ("S") were changed in the window, or another of your characters'. They're
 -- shared. (The window changes nobody else's. If it did, Sharing.Entered would
 -- clear the time, so it would never be sent.)
 function ns.Entered(name, kind)
@@ -82,11 +81,9 @@ function ns.StartSharing()
     -- What an older version let you enter by hand for others. Their own
     -- records arrive in a moment, as answers to the request below.
     Sharing.DropHandEntries(ns.db.players, ns.YourCharacters())
-    -- Your promises to wishes that closed while you were away (WishesTab.lua),
-    -- and your appointments and answers that are over (AppointmentsChat.lua).
-    ns.WishesChanged()
+    -- Your appointments and answers that are over (AppointmentsChat.lua).
     ns.AppointmentsChanged()
-    -- Your free times in time blocks that are gone (TimesTab.lua).
+    -- Your free times in time blocks that are gone (TimesPage.lua).
     ns.TidyTimes()
     for _, kind in ipairs(Sharing.KIND_ORDER) do
         ns.ShareYours(kind, me, 5)
@@ -134,16 +131,14 @@ local function OnMessage(text)
             end
         end
     else
-        -- A player's professions, free times, dungeons, wishes or promises.
+        -- A player's free times, dungeons, dates, appointments or answers.
         local result = Sharing.Apply(ns.db.players, message, ns.OwnPlayerKey(), GetServerTime())
         if result == "future" then
             return   -- made up or broken: not passed on, and no reason to drop what we were going to send
         end
         Sharing.Heard(outbox, message.kind, message.owner, message.time)
         if result == "stored" then
-            if message.kind == "W" then
-                ns.WishesChanged()   -- maybe they got what you promised, or wish for something you have
-            elseif message.kind == "A" then
+            if message.kind == "A" then
                 ns.AppointmentsChanged()   -- maybe a new one to tell you about, or one you answered is cancelled
             end
             ns.RefreshWindow()

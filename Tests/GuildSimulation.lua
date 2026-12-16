@@ -1,11 +1,10 @@
 -- Tests/GuildSimulation.lua
 -- A guild of fake games, each running its own copy of the whole addon, joined
 -- by a fake guild channel. It plays out a few evenings (who is online when,
--- skill-ups, free times entered in the window, an alt, a new computer, made-up
--- messages, German and French game clients, a wish, hand entries from before
--- 0.7, an appointment) and checks that everyone
--- ends up with the right professions, free times, dungeons, wishes,
--- promises, appointments and answers, without ever sending too fast.
+-- dungeons and free times entered in the window, an alt, a new computer,
+-- made-up messages, a German game client, hand entries from before 0.7,
+-- appointments) and checks that everyone ends up with the right free times,
+-- dungeons, appointments and answers, without ever sending too fast.
 --
 -- Run it on your Mac (like the tests, it needs Lua: brew install lua):
 --
@@ -77,14 +76,14 @@ local OTHER_ROSTER = {
 OTHER_ROSTER[1].roster = OTHER_ROSTER
 
 -- The Group Finder's dungeons in every game.
-local DEADMINES = 799
-local DUNGEONS = { [DEADMINES] = { fullName = "Deadmines", minLevelSuggestion = 17, maxLevelSuggestion = 24 } }
-
--- The items every game knows, in its own language.
-local RAGE_POTION = 5631
-local ITEMS = {
-    enUS = { [RAGE_POTION] = "Rage Potion" },
-    deDE = { [RAGE_POTION] = "Wuttrank" },
+local RAGEFIRE, WAILING, DEADMINES, SHADOWFANG, BLACKFATHOM, SCARLET = 798, 796, 799, 800, 801, 802
+local DUNGEONS = {
+    [RAGEFIRE]    = { fullName = "Ragefire Chasm",      minLevelSuggestion = 13, maxLevelSuggestion = 18 },
+    [WAILING]     = { fullName = "Wailing Caverns",     minLevelSuggestion = 17, maxLevelSuggestion = 24 },
+    [DEADMINES]   = { fullName = "Deadmines",           minLevelSuggestion = 17, maxLevelSuggestion = 24 },
+    [SHADOWFANG]  = { fullName = "Shadowfang Keep",     minLevelSuggestion = 22, maxLevelSuggestion = 30 },
+    [BLACKFATHOM] = { fullName = "Blackfathom Deeps",   minLevelSuggestion = 24, maxLevelSuggestion = 32 },
+    [SCARLET]     = { fullName = "Scarlet Monastery",   minLevelSuggestion = 28, maxLevelSuggestion = 38 },
 }
 
 local now = 0                     -- the shared clock, in seconds since the simulation started
@@ -118,34 +117,18 @@ local function SendToGuild(game, prefix, text, channel)
 end
 
 -- One player's game (see Tests/FakeGame.lua), with the addon loaded.
--- professions: what their game reports, { { "Leatherworking", 89, 150 }, ... }
---   (name in the game's language, skill, max). Change it to skill up.
--- gameNames: what C_TradeSkillUI.GetTradeSkillDisplayName answers,
---   { [skill line] = name }; nil for a game that can't say.
--- more: { bags = { [item ID] = count }, tradeSkill = <the open profession window> }
---   (see Tests/FakeGame.lua); change them to fill the bags or open the window.
-local function NewGame(member, professions, gameNames, more)
-    more = more or {}
-    more.bags = more.bags or {}
-    more.tradeSkill = more.tradeSkill or {}
+local function NewGame(member)
     local game = FakeGame.New({
         folder = folder,
         member = member,
         roster = member.roster or ROSTER,
         guildName = member.guild,
         isOnline = function(name) return online[name] ~= nil end,
-        professions = professions,
-        gameNames = gameNames,
         dungeons = DUNGEONS,
-        items = ITEMS[member.locale or "enUS"],
-        bags = more.bags,
-        tradeSkill = more.tradeSkill,
         getTime = function() return now end,
         serverTime = function() return SERVER_START + math.floor(now) end,
         send = SendToGuild,
     })
-    game.names = gameNames
-    game.more = more
     return game
 end
 
@@ -161,7 +144,7 @@ end
 -- Logging in loads the addon fresh, like the real game: only the saved data
 -- (IPforEVERDB) carries over from last time.
 local function LogIn(game)
-    local fresh = NewGame(game.member, game.profs, game.names, game.more)
+    local fresh = NewGame(game.member)
     fresh.env.IPforEVERDB = saved[Account(game.member)]
     online[game.member.name] = fresh
     fresh.Fire("PLAYER_LOGIN")
@@ -194,10 +177,15 @@ local function Run(seconds)
     end
 end
 
--- What "game" knows of a player's profession: "89/150" (from their game),
--- "hand 75" (entered by hand), or "-" (nothing).
-local function Skill(game, owner, id)
-    return game.Skill(owner, id)
+-- The dungeons "game" knows "owner" wants to do, smallest ID first: "798,796", or "-" for none.
+local function Dungeons(game, owner)
+    local player = game.ns.db.players[owner]
+    local ids = {}
+    for id in pairs(player and player.needs or {}) do
+        table.insert(ids, id)
+    end
+    table.sort(ids)
+    return #ids > 0 and table.concat(ids, ",") or "-"
 end
 
 -- Whether "game" thinks "owner" is usually free then: slot "4:evening" is Thursday 18-21.
@@ -212,21 +200,17 @@ local function Needs(game, owner, id)
     return player ~= nil and player.needs[id] == true
 end
 
--- The tabs, in their order.
-local TIMES, WISHES, PROFESSIONS = 1, 2, 3
-
 -- The visible button with that text, or nil.
 local function Button(game, text)
     return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
 end
 
--- In a game's window: opens the Times & Appointments tab, in the usual week
--- (or with nextDays, the next 7 days), and picks a player on the left.
+-- In a game's window: shows the usual week (or with nextDays, the next 7 days),
+-- and picks a player on the left.
 local function ShowTimes(game, name, nextDays)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
-    game.Click(game.Tab(TIMES))
     local switch = Button(game, nextDays and "Next 7 days" or "Usual week")
     if switch then
         game.Click(switch)
@@ -240,19 +224,15 @@ local function ClickTime(game, day, blockID)
     game.Click(game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end))
 end
 local function ClickDungeon(game, id)
-    game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id end))
+    game.Click(game.Find(function(o) return rawget(o, "dungeonID") == id and o:IsVisible() end))
 end
 
--- How many of an item "wisher" wishes for, as "game" knows it (nil: no such wish).
-local function Wish(game, wisher, id)
-    local player = game.ns.db.players[wisher]
-    return player and player.wishes and player.wishes[id]
-end
-
--- Whether "game" knows that "helper" promised to bring "wisher" that item.
-local function Promised(game, helper, wisher, id)
-    local player = game.ns.db.players[helper]
-    return game.ns.Wishes.Promised(player, wisher, id)
+-- A player ticks dungeons on their own page, in their own game.
+local function Tick(game, ...)
+    ShowTimes(game, game.member.name)
+    for _, id in ipairs({ ... }) do
+        ClickDungeon(game, id)
+    end
 end
 
 -- The lines a game printed in chat that contain "part" (without color and link codes).
@@ -264,29 +244,11 @@ local function Told(game, part)
     return found
 end
 
--- In a game's window: opens the Need tab (Wishes in the code) and picks a player on the left.
-local function ShowWishes(game, name)
-    if not game.env.IPforEVERWindow:IsShown() then
-        game.ns.ToggleWindow()
-    end
-    game.Click(game.Tab(WISHES))
-    game.Click(game.PlayerRow(name))
-end
-
--- A wish in a game's Wishes tab.
-local function WishRow(game, wisher, id)
-    return game.Find(function(o)
-        local wish = rawget(o, "wish")
-        return wish and wish.wisher == wisher and wish.itemID == id and o:IsVisible()
-    end)
-end
-
--- In a game's window: opens the Times & Appointments tab and picks a player on the left (nil: Everyone).
+-- In a game's window: picks a player on the left (nil: Everyone).
 local function ShowAppointments(game, name)
     if not game.env.IPforEVERWindow:IsShown() then
         game.ns.ToggleWindow()
     end
-    game.Click(game.Tab(TIMES))
     if name then
         game.Click(game.PlayerRow(name))
     else
@@ -332,7 +294,7 @@ local function Answered(game, name, organizer, start)
     return game.ns.Appointments.AnswerOf(game.ns.db.players[name], organizer, start)
 end
 
--- An appointment's row in a game's Appointments tab.
+-- An appointment's row in a game's window.
 local function AppointmentRow(game, organizer, start)
     return game.Find(function(o)
         local appointment = rawget(o, "appointment")
@@ -344,107 +306,103 @@ end
 -- The evenings
 ---------------------------------------------------------------------------
 
-local LEATHERWORKING, SKINNING, ALCHEMY, MINING, FIRST_AID = 165, 393, 171, 186, 129
-
-local halsin = NewGame(ROSTER[1], { { "Leatherworking", 89, 150 }, { "Skinning", 119, 150 } })
-local anna   = NewGame(ROSTER[2], { { "Alchemy", 120, 150 }, { "Herbalism", 130, 150 } })
-local ben    = NewGame(ROSTER[3], { { "Mining", 200, 225 } })
-local joerg  = NewGame(ROSTER[4], { { "Kürschnerei", 50, 75 }, { "Erste Hilfe", 30, 75 } })   -- German names
-local chloe  = NewGame(ROSTER[5], { { "Minage", 60, 75 } },                                     -- French: her game
-                       { [186] = "Minage", [182] = "Herboristerie" })                           -- names them
-local martuk = NewGame(ROSTER[6], {})
+local halsin = NewGame(ROSTER[1])
+local anna   = NewGame(ROSTER[2])
+local ben    = NewGame(ROSTER[3])
+local joerg  = NewGame(ROSTER[4])
+local chloe  = NewGame(ROSTER[5])
+local martuk = NewGame(ROSTER[6])
 
 -- Halsin used a version before 0.7, where anyone could enter anyone's data.
--- He entered Ben's Mining and Anna's Monday evening by hand.
+-- He entered Ben's Shadowfang Keep and Anna's Monday evening by hand.
 saved["Halsin Pierog"] = { players = {
-    ["Ben Jones"]  = { slots = {}, needs = {}, professions = { [MINING] = { max = 75 } } },
+    ["Ben Jones"]  = { slots = {}, needs = { [SHADOWFANG] = true } },
     ["Anna Smith"] = { slots = { ["1:evening"] = true }, needs = {} },
 } }
 
 print("Evening 1: Halsin and Anna online together")
 LogIn(halsin)
-Check("Halsin's old hand entry for Ben's Mining is gone", Skill(halsin, "Ben Jones", MINING), "-")
+Check("Halsin's old hand entry for Ben's dungeon is gone", Dungeons(halsin, "Ben Jones"), "-")
 Check("... and the one for Anna's Monday", Free(halsin, "Anna Smith", "1:evening"), false)
 LogIn(anna)
+Tick(halsin, RAGEFIRE)
+Tick(anna, SCARLET)
 Run(60)
-Check("Halsin got Anna's Alchemy", Skill(halsin, "Anna Smith", ALCHEMY), "120/150")
-Check("Anna got Halsin's Leatherworking", Skill(anna, "Halsin Pierog", LEATHERWORKING), "89/150")
-Check("Halsin's own data is still his own", Skill(halsin, "Halsin Pierog", SKINNING), "119/150")
+Check("Halsin got Anna's Scarlet Monastery", Dungeons(halsin, "Anna Smith"), tostring(SCARLET))
+Check("Anna got Halsin's Ragefire Chasm", Dungeons(anna, "Halsin Pierog"), tostring(RAGEFIRE))
 
 print("Evening 2: Anna is gone; Ben comes online and meets only Halsin")
 LogOut(anna)
 now = now + 3600
 LogIn(ben)
+Tick(ben, SHADOWFANG)
 Run(60)
-Check("Ben got Anna's Alchemy, passed on by Halsin", Skill(ben, "Anna Smith", ALCHEMY), "120/150")
-Check("Ben got Halsin's Skinning", Skill(ben, "Halsin Pierog", SKINNING), "119/150")
-Check("Halsin got Ben's Mining, from Ben's own game", Skill(halsin, "Ben Jones", MINING), "200/225")
+Check("Ben got Anna's dungeon, passed on by Halsin", Dungeons(ben, "Anna Smith"), tostring(SCARLET))
+Check("Ben got Halsin's", Dungeons(ben, "Halsin Pierog"), tostring(RAGEFIRE))
+Check("Halsin got Ben's, from Ben's own game", Dungeons(halsin, "Ben Jones"), tostring(SHADOWFANG))
 
-print("Halsin skins a few more wolves")
-halsin.profs[2][2] = 120; halsin.Fire("SKILL_LINES_CHANGED")
+print("Halsin ticks two more dungeons, a few seconds apart")
+Tick(halsin, WAILING)
 Run(5)
-halsin.profs[2][2] = 121; halsin.Fire("SKILL_LINES_CHANGED")
+Tick(halsin, DEADMINES)
 Run(60)
-Check("Ben sees Halsin's new Skinning", Skill(ben, "Halsin Pierog", SKINNING), "121/150")
+local HALSINS = table.concat({ WAILING, RAGEFIRE, DEADMINES }, ",")
+Check("Ben sees all three", Dungeons(ben, "Halsin Pierog"), HALSINS)
 
-print("Evening 3: Anna comes back with old data of Halsin and Ben's new Mining")
-ben.profs[1][2] = 205; ben.Fire("SKILL_LINES_CHANGED")
+print("Evening 3: Anna comes back with old data of Halsin and Ben's new dungeon")
+Tick(ben, BLACKFATHOM)
 Run(60)
 LogOut(ben)
 LogIn(anna)
 Run(60)
-Check("Anna got Halsin's newer Skinning", Skill(anna, "Halsin Pierog", SKINNING), "121/150")
-Check("Anna got Ben's Mining, passed on by Halsin", Skill(anna, "Ben Jones", MINING), "205/225")
+Check("Anna got Halsin's newer list", Dungeons(anna, "Halsin Pierog"), HALSINS)
+Check("Anna got Ben's, passed on by Halsin", Dungeons(anna, "Ben Jones"), SHADOWFANG .. "," .. BLACKFATHOM)
 
 -- Made-up messages about Halsin, sent from Anna's game (anyone can send any
 -- message; see "Trust" in the README).
 local function SendFake(time)
     online["Anna Smith"].env.C_ChatInfo.SendAddonMessage("IPforEVER",
-        "P\tHalsin Pierog\t" .. time .. "\t165:1:300", "GUILD")
+        "N\tHalsin Pierog\t" .. time .. "\t" .. SCARLET, "GUILD")
 end
 
 print("A fake message about Halsin, dated far in the future, changes nothing anywhere")
 SendFake(SERVER_START + 999999)
 Run(30)
-Check("Halsin's own Leatherworking", Skill(halsin, "Halsin Pierog", LEATHERWORKING), "89/150")
-Check("Anna didn't take the fake from the future", Skill(anna, "Halsin Pierog", LEATHERWORKING), "89/150")
+Check("Halsin's own dungeons", Dungeons(halsin, "Halsin Pierog"), HALSINS)
+Check("Anna didn't take the fake from the future", Dungeons(anna, "Halsin Pierog"), HALSINS)
 
 print("A sneakier fake, dated right now: Halsin's game corrects it")
 SendFake(SERVER_START + math.floor(now))
-Check("At first Anna takes it: nobody can tell yet", Skill(anna, "Halsin Pierog", LEATHERWORKING), "1/300")
+Check("At first Anna takes it: nobody can tell yet", Dungeons(anna, "Halsin Pierog"), tostring(SCARLET))
 Run(30)
-Check("Halsin's game sent his real one: Anna has it again", Skill(anna, "Halsin Pierog", LEATHERWORKING), "89/150")
-Check("Halsin's own Leatherworking, still", Skill(halsin, "Halsin Pierog", LEATHERWORKING), "89/150")
+Check("Halsin's game sent his real ones: Anna has them again", Dungeons(anna, "Halsin Pierog"), HALSINS)
+Check("Halsin's own dungeons, still", Dungeons(halsin, "Halsin Pierog"), HALSINS)
 
 print("The same fake while Halsin is offline: fixed when he logs in")
 LogOut(halsin)
 now = now + 600
 SendFake(SERVER_START + math.floor(now))
-Check("Anna takes it while Halsin is away", Skill(anna, "Halsin Pierog", LEATHERWORKING), "1/300")
+Check("Anna takes it while Halsin is away", Dungeons(anna, "Halsin Pierog"), tostring(SCARLET))
 LogIn(halsin)
 Run(60)
-Check("Halsin logged in and corrected it: Anna has his real one", Skill(anna, "Halsin Pierog", LEATHERWORKING), "89/150")
+Check("Halsin logged in and corrected it: Anna has his real ones", Dungeons(anna, "Halsin Pierog"), HALSINS)
 
 print("The window shows where the data came from")
-halsin.ns.ToggleWindow()
-halsin.Click(halsin.Tab(PROFESSIONS))
-halsin.Click(halsin.PlayerRow("Anna Smith"))
+ShowTimes(halsin, "Anna Smith")
 for _, text in ipairs(halsin.Visible("Shared by")) do print("   " .. text) end
-Check("Anna's page says it was shared", #halsin.Visible("Shared by Anna Smith's own IPforEVER"), 1)
+Check("Anna's page says she shared it", #halsin.Visible("Shared by Anna Smith's own IPforEVER"), 1)
 
-print("Evening 4: Jörg (German game) and Chloe (French game) come online with Halsin")
+print("Evening 4: Jörg (German game) and Chloe come online with Halsin")
 LogIn(joerg)
 LogIn(chloe)
+Tick(joerg, WAILING)
+Tick(chloe, SHADOWFANG)
 Run(60)
-Check("Jörg's game read his Kürschnerei as Skinning", Skill(joerg, "Jörg Weber", SKINNING), "50/75")
-Check("Halsin got Jörg's Skinning", Skill(halsin, "Jörg Weber", SKINNING), "50/75")
-Check("Halsin got Jörg's First Aid", Skill(halsin, "Jörg Weber", FIRST_AID), "30/75")
-Check("Chloe's game named Minage, so Halsin got her Mining", Skill(halsin, "Chloe Martin", MINING), "60/75")
-Check("Jörg got Chloe's Mining too", Skill(joerg, "Chloe Martin", MINING), "60/75")
-Check("Jörg got Halsin's real Leatherworking, not a fake", Skill(joerg, "Halsin Pierog", LEATHERWORKING), "89/150")
-joerg.ns.ToggleWindow()
-joerg.Click(joerg.Tab(PROFESSIONS))
-joerg.Click(joerg.PlayerRow("Anna Smith"))
+Check("Halsin got Jörg's", Dungeons(halsin, "Jörg Weber"), tostring(WAILING))
+Check("Jörg got Chloe's", Dungeons(joerg, "Chloe Martin"), tostring(SHADOWFANG))
+Check("Jörg got Anna's, passed on by Halsin", Dungeons(joerg, "Anna Smith"), tostring(SCARLET))
+Check("Jörg got Halsin's real ones, not a fake", Dungeons(joerg, "Halsin Pierog"), HALSINS)
+ShowTimes(joerg, "Anna Smith")
 for _, text in ipairs(joerg.Visible("Von ")) do print("   " .. text) end
 Check("Jörg's window is German: Anna shared it, hours ago",
     #joerg.Visible("Von Anna Smith selbst geteilt (über IPforEVER), vor "), 1)
@@ -465,14 +423,11 @@ LogIn(halsin)
 LogIn(ben)
 ShowTimes(halsin, "Halsin Pierog")
 ClickTime(halsin, 4, "evening")          -- Halsin: Thursday 18-21
-ClickDungeon(halsin, DEADMINES)
+ClickDungeon(halsin, DEADMINES)          -- and he's done Deadmines: unticked
 Check("Halsin's own page says the guild sees it",
     #halsin.Visible("Guild members with IPforEVER see them."), 1)
 ShowTimes(halsin, "Martuk Pierog")
 ClickTime(halsin, 5, "evening")          -- and for his alt: Friday evening
-halsin.Click(halsin.Tab(PROFESSIONS))
-Check("Martuk's Professions page says they're read when Halsin plays him",
-    #halsin.Visible("One of your characters: read from the game when you play Martuk Pierog."), 1)
 ShowTimes(ben, "Ben Jones")
 ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
 ShowTimes(ben, "Anna Smith")
@@ -480,7 +435,7 @@ ClickTime(ben, 1, "evening")             -- Ben tries Anna's Monday evening
 Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:evening"), false)
 Run(60)
 Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
-Check("Ben got that Halsin needs Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), true)
+Check("Ben got that Halsin is done with Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), false)
 Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:evening"), true)
 Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
 ShowTimes(ben, "Halsin Pierog")
@@ -519,76 +474,13 @@ Run(90)
 Check("Ben's own Saturday came back from Jörg", Free(ben, "Ben Jones", "6:evening"), true)
 Check("... and Ben got Halsin's Thursday again", Free(ben, "Halsin Pierog", "4:evening"), true)
 
-print("Evening 6: the wishlist. Jörg (German game) wishes for Rage Potions; Ben has 3 in his bank")
-LogOut(joerg)
-LogOut(ben)
-now = now + 3600
-ben.more.bags[RAGE_POTION] = 3
-LogIn(joerg)
-LogIn(ben)
-ShowWishes(joerg, "Jörg Weber")
-local itemBox = joerg.env.IPforEVERWishItem
-itemBox:SetFocus()
-joerg.ShiftClickItem(RAGE_POTION)        -- a German link: [Wuttrank]
-joerg.env.IPforEVERWishCount:SetText("5")
-joerg.PressEnter(itemBox)
-Check("Jörg wishes for 5 Rage Potions", Wish(joerg, "Jörg Weber", RAGE_POTION), 5)
-Run(60)
-Check("Ben got Jörg's wish", Wish(ben, "Jörg Weber", RAGE_POTION), 5)
-for _, line in ipairs(Told(ben, " needs ")) do print("   " .. FakeGame.Plain(line)) end
-Check("Ben's game (English) told him he has some",
-    #Told(ben, "Jörg Weber needs [Rage Potion] x5: you have 3. Open /ip to promise it."), 1)
-
-print("Anna comes online and opens her Alchemy window")
-LogIn(anna)
-Run(60)
-Check("Anna got Jörg's wish, from Jörg or Ben", Wish(anna, "Jörg Weber", RAGE_POTION), 5)
-Check("Her game said nothing yet: it doesn't know she can make it", #Told(anna, " needs "), 0)
-anna.more.tradeSkill.name = "Alchemy"
-anna.more.tradeSkill.recipes = { { id = 6617, learned = true, output = RAGE_POTION } }
-anna.Fire("TRADE_SKILL_SHOW")
-for _, line in ipairs(Told(anna, " needs ")) do print("   " .. FakeGame.Plain(line)) end
-Check("Then it told her she can make it",
-    #Told(anna, "Jörg Weber needs [Rage Potion] x5: you can make it. Open /ip to promise it."), 1)
-ShowWishes(anna, "Jörg Weber")
-anna.Click(WishRow(anna, "Jörg Weber", RAGE_POTION))   -- "I'll bring it"
-Run(60)
-Check("Ben knows Anna brings it", Promised(ben, "Anna Smith", "Jörg Weber", RAGE_POTION), true)
-ShowWishes(joerg, "Jörg Weber")
-for _, text in ipairs(joerg.Visible("Bringt es")) do print("   " .. text) end
-Check("Jörg's window (German) says Anna brings it", #joerg.Visible("Bringt es mit: Anna Smith"), 1)
-
-print("Anna brings the potions; Jörg takes the wish off his list")
-joerg.Click(WishRow(joerg, "Jörg Weber", RAGE_POTION), "RightButton")
-Run(90)
-Check("Ben's game knows the wish is gone", Wish(ben, "Jörg Weber", RAGE_POTION), nil)
-Check("Anna's game dropped her promise by itself", Promised(anna, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
-Check("... and shared that: Jörg's game knows", Promised(joerg, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
-Check("... and Ben's", Promised(ben, "Anna Smith", "Jörg Weber", RAGE_POTION), false)
-
-print("Chloe makes her first wish ever, and logs off at once, before her game shared it")
-LogIn(chloe)
-Run(30)
-ShowWishes(chloe, "Chloe Martin")
-chloe.env.IPforEVERWishItem:SetText(tostring(RAGE_POTION))   -- typed, not shift-clicked
-chloe.PressEnter(chloe.env.IPforEVERWishItem)
-LogOut(chloe)
-Run(60)
-Check("Nobody got it yet", Wish(ben, "Chloe Martin", RAGE_POTION), nil)
-LogIn(chloe)
-Run(30)
-Check("She logs in again: her game shares it, and Ben gets it", Wish(ben, "Chloe Martin", RAGE_POTION), 1)
-
 print("Next day, Ben logs in while nobody else is online")
-for _, game in ipairs({ joerg, anna, chloe, ben }) do
+for _, game in ipairs({ joerg, ben }) do
     LogOut(game)
 end
 now = now + 86400
 LogIn(ben)
 Run(30)
-for _, line in ipairs(Told(ben, " needs ")) do print("   " .. FakeGame.Plain(line)) end
-Check("His game remembers Chloe's wish, and that he has some",
-    #Told(ben, "Chloe Martin needs [Rage Potion] x1: you have 3."), 1)
 
 print("Evening 7: Anna plans a run for tomorrow; Ben, online, signs up as tank")
 LogIn(anna)

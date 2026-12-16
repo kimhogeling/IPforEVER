@@ -1,10 +1,10 @@
 -- AppointmentsChat.lua
 -- Appointments in chat: new ones, yours today, and a reminder 15 minutes
 -- before one you're coming to. Also how appointments are written in the
--- window and in chat (ns.WhenText and friends), for TimesTab.lua.
+-- window and in chat (ns.WhenText and friends), for TimesPage.lua.
 --
 -- The rules are in Appointments.lua. Appointments ("A") and answers ("S") are
--- shared like everything else (Comm.lua). The window part is TimesTab.lua.
+-- shared like everything else (Comm.lua). The window part is TimesPage.lua.
 
 local _, ns = ...
 local Appointments = ns.Appointments

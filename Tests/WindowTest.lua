@@ -1,13 +1,13 @@
 -- Tests/WindowTest.lua
 -- Opens the addon's window in a fake game (Tests/FakeGame.lua) and clicks
--- through it like a player: all three tabs, the Everyone view, entering your
--- own times and dungeons (others' can't be clicked), shared professions, making
--- and promising wishes, chat messages, tooltips, a player leaving the guild,
--- the minimap button and the /ip commands.
+-- through it like a player: the Everyone view, entering your own evenings and
+-- dungeons (others' can't be clicked), planning and answering appointments,
+-- chat messages, tooltips, a player leaving the guild, the minimap button and
+-- the /ip commands.
 --
 -- It does all of that twice: in an English game, then in a German one. In
 -- German, everything the window, its tooltips and its messages show must be
--- German: it fails if an English text or profession name is left.
+-- German: it fails if an English text is left.
 --
 -- Run it on your Mac (like the tests, it needs Lua: brew install lua):
 --
@@ -32,23 +32,17 @@ local FakeGame = dofile(folder .. "Tests/FakeGame.lua")
 local Check = FakeGame.Check
 local SHOW = arg and arg[1] == "show"
 
-local ALCHEMY, TAILORING, HERBALISM, MINING, FIRST_AID = 171, 197, 182, 186, 129
-local RAGE_POTION, MAGEROYAL, LINEN_BAG, NO_SUCH_ITEM = 5631, 785, 4238, 999999
 
 -- What the game calls things, in each language. The addon gets these from
 -- the game; it doesn't translate them itself.
 local GAME_TEXTS = {
-    enUS = { Tailoring = "Tailoring", Cooking = "Cooking", ["First Aid"] = "First Aid", Swords = "Swords",
-             Professions = "Professions", Deadmines = "The Deadmines",
-             items = { [RAGE_POTION] = "Rage Potion", [MAGEROYAL] = "Mageroyal", [LINEN_BAG] = "Linen Bag" } },
-    deDE = { Tailoring = "Schneiderei", Cooking = "Kochkunst", ["First Aid"] = "Erste Hilfe", Swords = "Schwerter",
-             Professions = "Berufe", Deadmines = "Die Todesminen",
-             items = { [RAGE_POTION] = "Wuttrank", [MAGEROYAL] = "Maguskönigskraut", [LINEN_BAG] = "Leinenbeutel" } },
+    enUS = { Deadmines = "The Deadmines" },
+    deDE = { Deadmines = "Die Todesminen" },
 }
 
 -- What English looks like, to find it in a German window: each English text
--- that has a different German one, split at its placeholders (%s), and each
--- English profession name. Whole words only, so "Expert" isn't found in
+-- that has a different German one, split at its placeholders (%s).
+-- Whole words only, so "Expert" isn't found in
 -- "Experte"; and words German uses too (like "Dungeons") don't count.
 local function EnglishPatterns(ns)
     local german = {}
@@ -79,11 +73,6 @@ local function EnglishPatterns(ns)
             end
         end
     end
-    for _, profession in ipairs(ns.Professions.LIST) do
-        if profession.de ~= profession.name then
-            Add(profession.name)
-        end
-    end
     return patterns
 end
 
@@ -104,16 +93,10 @@ local function RunWindowTest(locale)
         folder = folder,
         member = roster[1],
         roster = roster,
-        -- Spellbook slots 2 and 3 are empty, like in the real game.
-        professions = { [1] = { T.Tailoring, 120, 150 }, [4] = { T.Cooking, 50, 75 } },
-        skillLines = { { T.Professions, true }, { T.Tailoring, false, 120, 150 },
-                       { T["First Aid"], false, 30, 75 }, { T.Swords, false, 200, 300 } },
         dungeons = {
             [799] = { fullName = T.Deadmines, minLevelSuggestion = 17, maxLevelSuggestion = 24 },
             [816] = { fullName = "Stratholme", minLevelSuggestion = 58, maxLevelSuggestion = 60 },
         },
-        items = T.items,
-        bags = { [MAGEROYAL] = 7 },
         serverTime = function() return clock end,
     })
     local ns = game.ns
@@ -138,20 +121,8 @@ local function RunWindowTest(locale)
         end
         return false
     end
-    local function ProfessionRow(id)
-        return game.Find(function(o) local p = rawget(o, "profession"); return p and p.id == id end)
-    end
     local function Cell(day, blockID)
         return game.Find(function(o) return rawget(o, "day") == day and rawget(o, "blockID") == blockID end)
-    end
-    local function WishRow(wisher, itemID)
-        return game.Find(function(o)
-            local wish = rawget(o, "wish")
-            return wish and wish.wisher == wisher and wish.itemID == itemID and o:IsVisible()
-        end)
-    end
-    local function AddButton()
-        return game.Find(function(o) return o._kind == "Button" and o._text == ns.L["Add"] end)
     end
     local function EveryoneRow()
         return game.Find(function(o)
@@ -164,79 +135,17 @@ local function RunWindowTest(locale)
     game.Fire("PLAYER_LOGIN")
     game.Fire("GUILD_ROSTER_UPDATE")
     local L = ns.L
-    local TIMES, WISHES, PROFESSIONS = 1, 2, 3   -- the tabs, in their order
 
     ns.ToggleWindow()
-    Check("The window opens on the Times & Appointments tab", game.selectedTab, TIMES)
+    Check("You were found by your character ID", ns.OwnPlayerKey(), "Kim Surname")
+    Check("The window has one page: no tabs under it", game.env.IPforEVERWindowTab1, nil)
     Check("It says nobody has shared evenings yet",
         Shows(L["Nobody has shared evenings yet. Click your name on the left to enter yours."]), true)
-    Look("Times tab, Everyone")
+    Look("Everyone")
     game.Hover(Cell(4, "evening"))
     Check("A time's tooltip says who is free", Has(game.tooltip, L["Nobody is free."]), true)
     Look("Tooltip of Thursday 18-21", game.tooltip)
 
-    game.Click(game.Tab(PROFESSIONS))
-    Check("The Professions tab opens", game.selectedTab, PROFESSIONS)
-    Check("... and is remembered for next time", ns.db.tab, PROFESSIONS)
-    Check("You were found by your character ID", ns.OwnPlayerKey(), "Kim Surname")
-    Check("Your Tailoring was read from the game", game.Skill("Kim Surname", TAILORING), "120/150")
-    Check("Your First Aid too, from the skill list", game.Skill("Kim Surname", FIRST_AID), "30/75")
-    Check("The other Kim got nothing", ns.db.players["Kim Other"].professions, nil)
-    Check("Everyone's view: who has which profession", Shows(L["Who has which profession"]), true)
-    local function ProfessionName(id) return ns.ProfessionName(ns.Professions.Get(id)) end
-    Check("Mining gathers for two professions, joined with \"and\"", Shows(string.format(L["gathers for %s"],
-        string.format(L["%s and %s"], ProfessionName(164), ProfessionName(202)))), true)
-    Look("Professions tab, Everyone")
-
-    game.Click(game.PlayerRow("Anna"))
-    Check("Anna hasn't shared hers: her page says they'd come by themselves",
-        Shows(string.format(L["If %s installs IPforEVER, their own professions arrive by themselves."], "Anna")), true)
-    Check("... and her professions can't be clicked", ProfessionRow(ALCHEMY):IsMouseEnabled(), false)
-    game.Click(ProfessionRow(ALCHEMY)); game.Click(ProfessionRow(MINING), "RightButton")
-    Check("... so they stay as they are: only her own game knows them", ns.db.players.Anna.professions, nil)
-    Check("... and no count of her main professions: nobody knows it",
-        Shows(string.format(L["Main professions (crafting and gathering): %d of 2."], 0)), false)
-    Check("... and no list of professions at all",
-        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " " .. tostring(Shows(L["Crafting"])), "false false")
-    Look("Professions tab, Anna")
-
-    -- Ben's arrive from his own game: Alchemy, Mining and Tailoring, one main profession too many.
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "P\tBen\t1796000000\t171:100:150,186:80:150,197:60:75", "GUILD", "Ben")
-    game.Click(game.PlayerRow("Ben"))
-    Check("Ben's page says he shared them",
-        Shows(string.format(L["Shared by %s's own IPforEVER, %s."], "Ben", L["just now"])), true)
-    Check("... and warns about three main professions",
-        Shows(string.format(L["Main professions: %d, but a character can only learn 2."], 3)), true)
-    Check("His list has only his professions",
-        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " " .. tostring(ProfessionRow(MINING):IsVisible())
-        .. " " .. tostring(ProfessionRow(HERBALISM):IsVisible()), "true true false")
-    Check("... under their headings, and no heading without any",
-        tostring(Shows(L["Gathering"])) .. " " .. tostring(Shows(L["Secondary skills"])), "true false")
-    Look("Professions tab, Ben")
-
-    -- Carl's game shares that he has no professions at all.
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "P\tCarl\t1796000000\t", "GUILD", "Carl")
-    game.Click(game.PlayerRow("Carl"))
-    Check("Carl shared that he has none: his page says so",
-        Shows(string.format(L["%s has no professions yet."], "Carl")), true)
-    Check("... with no list, and no count",
-        tostring(ProfessionRow(ALCHEMY):IsVisible()) .. " "
-        .. tostring(Shows(string.format(L["Main professions (crafting and gathering): %d of 2."], 0))), "false false")
-    Look("Professions tab, Carl")
-
-    game.Click(game.PlayerRow("Kim Surname"))
-    Check("Your own page says it's read from the game",
-        Shows(L["This is you: read from the game whenever your skills change, and shared with guild members who use IPforEVER."]), true)
-    Check("... and lists every profession, also the ones you don't have", ProfessionRow(HERBALISM):IsVisible(), true)
-    Look("Professions tab, you")
-
-    game.Click(EveryoneRow())
-    Check("Everyone: every profession is listed", ProfessionRow(HERBALISM):IsVisible(), true)
-    Check("... with a tip that nobody gathers for Ben's Alchemy",
-        Shows(string.format(L["%s (%s) needs %s, which nobody has yet."], ProfessionName(ALCHEMY), "Ben", ProfessionName(HERBALISM))), true)
-    Look("Professions tab, Everyone, with tips")
-
-    game.Click(game.Tab(TIMES))
     game.Click(game.PlayerRow("Carl"))
     local function DungeonRow(id)
         return game.Find(function(o) return rawget(o, "dungeonID") == id and o:IsVisible() end)
@@ -252,9 +161,9 @@ local function RunWindowTest(locale)
     -- A click that gets through anyway (straight to the handler, past the mouse) does nothing either.
     Cell(1, "evening")._scripts.OnClick(Cell(1, "evening"), "LeftButton")
     Check("... not even a click that gets past the mouse", tostring(next(ns.db.players.Carl.slots)) .. " " .. tostring(ns.db.players.Carl.days), "nil nil")
-    Look("Times tab, Carl")
+    Look("Carl")
 
-    -- The next 7 days: the view the tab opens with. Column 2 is tomorrow. One row: the evening.
+    -- The next 7 days: the view the window opens with. Column 2 is tomorrow. One row: the evening.
     local days = ns.Planner.NextDays(START, 7, os.date, os.time)
     local function ViewButton(text)
         return game.Find(function(o) return o._kind == "Button" and o._text == text and o:IsVisible() end)
@@ -265,7 +174,7 @@ local function RunWindowTest(locale)
     local function CellText(day)
         return FakeGame.Plain(Cell(day, "evening").text._text)
     end
-    Check("The tab opens on the next 7 days, today first, evenings from 20:00, with a button for the usual week",
+    Check("The window opens on the next 7 days, today first, evenings from 20:00, with a button for the usual week",
         tostring(Shows(L["Today"])) .. " " .. tostring(Shows(L["from 20:00"])) .. " " .. tostring(ViewButton(L["Usual week"]) ~= nil)
         .. " " .. tostring(Cell(1, "afternoon") ~= nil), "true true true false")
     game.Click(game.PlayerRow("Kim Surname"))
@@ -284,14 +193,14 @@ local function RunWindowTest(locale)
         .. tostring(DungeonRow(816) ~= nil) .. " " .. tostring(DungeonRow(799) ~= nil), "true true false")
     game.Click(DungeonRow(816))
     Check("A click ticks Stratholme, shared too", tostring(mine.needs[816]) .. " " .. tostring(mine.needsTime), "true 1796000000")
-    Look("Times tab, you, next 7 days")
+    Look("you, next 7 days")
 
     game.Click(EveryoneRow())
     Check("Everyone: tomorrow evening counts you", CellText(2), "1")
     Check("... and it's the best evening so far, with what you want to do",
         Shows(string.format(L["Best evening so far: %s, %d free; %d of them want %s. Click an evening to plan it."],
             DateText(days[2]) .. " " .. L["from 20:00"], 1, 1, "Stratholme")), true)
-    Look("Times tab, Everyone, next 7 days")
+    Look("Everyone, next 7 days")
     game.Click(ViewButton(L["Usual week"]))
     Check("The button switches to the usual week, Monday first, and back",
         tostring(Shows(ns.DAYS[1])) .. " " .. tostring(Shows(L["Today"])) .. " " .. tostring(ViewButton(L["Next 7 days"]) ~= nil),
@@ -305,7 +214,7 @@ local function RunWindowTest(locale)
         Shows(L["Click the evenings you can usually play. Guild members with IPforEVER see them."]), true)
     Check("A click marks your Thursday evening free", Shows(L["free"]), true)
     Check("What you enter for yourself gets a time, to be shared", mine.slotsTime, 1796000000)
-    Look("Times tab, you")
+    Look("you")
 
     -- Back in the next 7 days, your usual Thursday shows as "usually"; a click says "not this time".
     game.Click(ViewButton(L["Next 7 days"]))
@@ -315,7 +224,7 @@ local function RunWindowTest(locale)
     game.Click(Cell(thursday, "evening"))
     Check("A click: not this Thursday", tostring(mine.days[days[thursday].key .. ":evening"]) .. " " .. CellText(thursday),
         "false " .. L["not"])
-    Look("Times tab, you, not this Thursday")
+    Look("you, not this Thursday")
     game.Click(Cell(thursday, "evening"))
     Check("Another click: back to the usual week, the exception is gone", mine.days[days[thursday].key .. ":evening"], nil)
     game.Click(ViewButton(L["Usual week"]))
@@ -327,7 +236,7 @@ local function RunWindowTest(locale)
     Check("... and her Thursday evening is free", ns.db.players.Anna.slots["4:evening"], true)
     Check("She shared no dungeons: her page says so",
         Shows(string.format(L["%s hasn't shared any dungeons yet. Each player enters their own, in their own IPforEVER."], "Anna")), true)
-    Look("Times tab, Anna (shared her week)")
+    Look("Anna (shared her week)")
 
     game.Fire("CHAT_MSG_ADDON", "IPforEVER", "N\tAnna\t1796000000\t799", "GUILD", "Anna")
     Check("Then her dungeons arrive: the list has her name in its title, and no \"click to tick\"",
@@ -340,7 +249,7 @@ local function RunWindowTest(locale)
     Check("... and they can't be clicked", DungeonRow(799):IsMouseEnabled(), false)
     DungeonRow(799)._scripts.OnClick(DungeonRow(799), "LeftButton")
     Check("... not even past the mouse", ns.db.players.Anna.needs[799], true)
-    Look("Times tab, Anna (shared by her)")
+    Look("Anna (shared by her)")
 
     -- Picking an evening on Everyone: who is free then, what they want to do, and a form to plan it.
     game.Click(EveryoneRow())
@@ -355,7 +264,7 @@ local function RunWindowTest(locale)
     Check("... frames it in gold, and opens the form at 20:00, with that dungeon",
         tostring(Cell(4, "evening").border:IsShown()) .. " " .. tostring(Shows("20:00")) .. " " .. tostring(Shows(L["When:"])),
         "true true true")
-    Look("Times tab, Everyone, Thursday evening picked")
+    Look("Everyone, Thursday evening picked")
     game.Click(Cell(4, "evening"))
     Check("Clicking the evening again closes the form", Shows(L["When:"]), false)
 
@@ -363,126 +272,8 @@ local function RunWindowTest(locale)
     table.remove(roster, 5)          -- Carl leaves the guild while he's selected
     game.Fire("GUILD_ROSTER_UPDATE")
     Check("Carl left: the window goes back to Everyone", ns.UI.selectedName, nil)
-    Look("Times tab after Carl left")
+    Look("After Carl left")
 
-    game.Fire("SKILL_LINES_CHANGED")
-    ns.ToggleWindow(); ns.ToggleWindow()
-    Check("Closed and opened again: still on the last tab", game.selectedTab, TIMES)
-
-    -- The wishlist.
-    local item = T.items
-    game.Click(game.Tab(WISHES))
-    Check("The Wishes tab opens", game.selectedTab, WISHES)
-    Check("Nobody wishes for anything yet", Shows(L["Nobody needs anything yet."]), true)
-    Check("No box to make a wish in the Everyone view", game.env.IPforEVERWishItem:IsVisible(), false)
-    Look("Wishes tab, Everyone, empty")
-
-    game.Click(game.PlayerRow("Kim Surname"))
-    local itemBox, countBox = game.env.IPforEVERWishItem, game.env.IPforEVERWishCount
-    Check("Your own page has a box for the item", itemBox:IsVisible(), true)
-    game.ShiftClickItem(RAGE_POTION)
-    Check("A shift-click doesn't land in the box while you're not typing in it", itemBox:GetText(), "")
-    itemBox:SetFocus()
-    game.ShiftClickItem(RAGE_POTION, 20)   -- a stack of 20
-    Check("A shift-clicked item lands in the box you're typing in", itemBox:GetText(), game.ItemLink(RAGE_POTION))
-    Check("... and for a stack, the game opens its popup to split it", game.env.StackSplitFrame:IsShown(), true)
-    game.NextFrame()
-    Check("... which the addon closes, so it can't take the amount's keys", game.env.StackSplitFrame:IsShown(), false)
-    game.Type(countBox, "5")
-    Check("Clicking into the amount and typing 5 replaces the 1", countBox:GetText(), "5")
-    game.Click(AddButton())
-    local mine = ns.db.players["Kim Surname"]
-    Check("Add wish: you wish for 5 Rage Potions", mine.wishes and mine.wishes[RAGE_POTION], 5)
-    Check("... with a time, to be shared", mine.wishesTime, 1796000000)
-    Check("... and the boxes are empty again", itemBox:GetText() .. "/" .. countBox:GetText(), "/1")
-    Check("Your wish shows, with how many", Shows("[" .. item[RAGE_POTION] .. "]  x5"), true)
-    itemBox:SetText(" 785 ")
-    game.Type(countBox, "2x0")
-    Check("Only digits go into the amount", countBox:GetText(), "20")
-    game.PressEnter(itemBox)
-    Check("A typed item ID works too, with Enter", mine.wishes[MAGEROYAL], 20)
-    game.printed = {}
-    itemBox:SetText(item[LINEN_BAG])
-    game.PressEnter(itemBox)
-    itemBox:SetText(tostring(NO_SUCH_ITEM))
-    game.PressEnter(itemBox)
-    Check("A name or a wrong ID isn't an item: chat says how it works",
-        #game.printed .. " " .. tostring(Has(game.printed, L["That's not an item. Shift-click one into the box, or type its item ID."])), "2 true")
-    Check("... and makes no wish", mine.wishes[NO_SUCH_ITEM], nil)
-    Look("Chat after a wish that isn't an item", game.printed)
-    Look("Wishes tab, you")
-    game.Hover(WishRow("Kim Surname", RAGE_POTION))
-    Check("Hovering a wish shows the item", game.tooltip[1], item[RAGE_POTION])
-    Check("... and how to take it off", Has(game.tooltip, L["Right-click: take it off your list"]), true)
-    Look("Tooltip of your wish", game.tooltip)
-    game.Click(WishRow("Kim Surname", MAGEROYAL), "RightButton")
-    Check("Right-click took the Mageroyal off your list", mine.wishes[MAGEROYAL], nil)
-
-    -- Ben's wish arrives from his own game; the game doesn't know the item's name yet.
-    game.loading[LINEN_BAG] = true
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000000\t4238:2,785:3", "GUILD", "Ben")
-    game.Click(game.PlayerRow("Ben"))
-    Check("Ben's wish shows while the item's name is on its way",
-        Shows(string.format(L["Item %d"], LINEN_BAG) .. "  x2"), true)
-    game.loading[LINEN_BAG] = nil
-    game.Fire("GET_ITEM_INFO_RECEIVED", LINEN_BAG, true)
-    Check("... and with its name once the game knows it", Shows("[" .. item[LINEN_BAG] .. "]  x2"), true)
-    Check("You have 7 Mageroyal: his wish for it says so", Shows(string.format(L["You have %d."], 7)), true)
-    Check("Ben's page has no box: wishes are each player's own", itemBox:IsVisible(), false)
-
-    -- You're a tailor: opening your Tailoring window finds that you can make his Linen Bag.
-    game.printed = {}
-    game.tradeSkill.name = T.Tailoring
-    game.tradeSkill.recipes = { { id = 3755, learned = true, output = LINEN_BAG }, { id = 3756, learned = false, output = 4240 } }
-    game.tradeSkill.linked = true
-    game.Fire("TRADE_SKILL_SHOW")
-    Check("Someone else's profession window (linked in chat) counts for nothing", mine.crafts, nil)
-    game.tradeSkill.linked = false
-    game.Fire("TRADE_SKILL_SHOW")
-    Check("Your own window: you can make Linen Bags", mine.crafts and mine.crafts[T.Tailoring][LINEN_BAG], true)
-    Check("... not what you haven't learned", mine.crafts[T.Tailoring][4240], nil)
-    local told = FakeGame.Plain(string.format(L["%s needs %s x%d: you can make it. Open /ip to promise it."],
-        "Ben", game.ItemLink(LINEN_BAG), 2))
-    Check("Chat tells you that you can make Ben's wish", Has(game.printed, told), true)
-    game.Fire("TRADE_SKILL_LIST_UPDATE")
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000001\t4238:3,785:3", "GUILD", "Ben")
-    local count = 0
-    for _, line in ipairs(game.printed) do
-        if FakeGame.Plain(line):find("[" .. item[LINEN_BAG] .. "]", 1, true) then count = count + 1 end
-    end
-    Check("... only once, however often the lists change", count, 1)
-    Look("Chat about wishes you can help with", game.printed)
-    Check("His page says you can make it", Shows(L["You can make it."]), true)
-    Look("Wishes tab, Ben")
-
-    game.Hover(WishRow("Ben", LINEN_BAG))
-    Check("Hovering his wish says a click promises it", Has(game.tooltip, L["Click: I'll bring it"]), true)
-    Look("Tooltip of Ben's wish", game.tooltip)
-    game.Click(WishRow("Ben", LINEN_BAG))
-    Check("A click promises to bring it", mine.promises and mine.promises.Ben and mine.promises.Ben[LINEN_BAG], true)
-    Check("... shared with the guild", mine.promisesTime, 1796000000)
-    Check("The wish says who brings it", Shows(string.format(L["Bringing it: %s"], "Kim Surname")), true)
-    Check("... and hovering it again says how to take that back", Has(game.tooltip, L["Click: take back your promise"]), true)
-    Look("Wishes tab, Ben, after promising")
-
-    game.Click(EveryoneRow())
-    Check("Everyone: the guild's wishes", Shows(L["What the guild needs"]), true)
-    Check("... with who wished for each", Shows(string.format(L["for %s"], "Ben")), true)
-    Check("... yours too", Shows(string.format(L["for %s"], "Kim Surname")), true)
-    Look("Wishes tab, Everyone")
-
-    -- Anna wishes for five things you have: chat names three, and counts the rest.
-    game.printed = {}
-    for _, id in ipairs({ 118, 765, 2447, 2449, 2450 }) do game.bags[id] = 1 end
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tAnna\t1796000000\t118:1,765:1,2447:1,2449:1,2450:1", "GUILD", "Anna")
-    Check("Many wishes you can help with: chat names three, then counts the rest",
-        #game.printed .. " " .. tostring(Has(game.printed, string.format(L["... and %d more you could help with. Open /ip to see them."], 2))),
-        "4 true")
-    Look("Chat about many wishes you can help with", game.printed)
-
-    game.Fire("CHAT_MSG_ADDON", "IPforEVER", "W\tBen\t1796000002\t785:3", "GUILD", "Ben")
-    Check("Ben got his Linen Bag: your promise is dropped", mine.promises.Ben, nil)
-    Check("... and that's shared, so everyone knows", mine.promisesTime, 1796000001)
 
     -- Appointments.
     local Appointments = ns.Appointments
@@ -503,11 +294,10 @@ local function RunWindowTest(locale)
     local function Arrow(field, by)
         return game.Find(function(o) return rawget(o, "field") == field and rawget(o, "by") == by and o:IsVisible() end)
     end
-    game.Click(game.Tab(TIMES))
     game.Click(EveryoneRow())
     Check("Nothing planned yet: it says how to plan",
         Shows(L["Nothing planned yet. Click an evening above to plan a dungeon run or a meetup."]), true)
-    Look("Times tab, Everyone, nothing planned")
+    Look("Everyone, nothing planned")
     local titleBox = game.env.IPforEVERAppointmentTitle
     Check("No form to plan until you click an evening", titleBox:IsVisible(), false)
 
@@ -522,7 +312,7 @@ local function RunWindowTest(locale)
     while not titleBox:IsVisible() do
         game.Click(Arrow("dungeonIndex", 1))   -- after the last dungeon: a title of your own
     end
-    Look("Times tab, Everyone, the form")
+    Look("Everyone, the form")
     game.printed = {}
     game.Click(ButtonWithText(L["Plan"]))
     Check("Planning without a title says what's missing",
@@ -537,7 +327,7 @@ local function RunWindowTest(locale)
         tostring(AppointmentRow("Kim Surname", outing) ~= nil) .. " "
         .. tostring(ButtonWithText(L["Cancel"], AppointmentRow("Kim Surname", outing)) ~= nil), "true true")
     Check("... and the form closes, its title box empty again", tostring(titleBox:IsVisible()) .. " [" .. titleBox:GetText() .. "]", "false []")
-    Look("Times tab, Everyone, one planned")
+    Look("Everyone, one planned")
 
     -- Anna plans the Deadmines in two days.
     local deadmines = START + 2 * 86400
@@ -579,7 +369,7 @@ local function RunWindowTest(locale)
     Look("Tooltip of Anna's appointment", game.tooltip)
     game.Hover(AnswerButton(row, "H"))
     Check("Hovering an answer says how to take it back", Has(game.tooltip, L["Click your answer again to take it back."]), true)
-    Look("Times tab, Everyone, signed up")
+    Look("Everyone, signed up")
     game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "H"))
     Check("Clicking \"Healer\" again takes it back", Appointments.AnswerOf(mine, "Anna", deadmines), nil)
     game.Click(AnswerButton(AppointmentRow("Anna", deadmines), "D"))
@@ -596,7 +386,7 @@ local function RunWindowTest(locale)
 
     game.Click(game.PlayerRow("Anna"))
     Check("A player's page lists what they want to do, not the appointments", AppointmentRow("Anna", deadmines), nil)
-    Look("Times tab, Anna, with appointments planned")
+    Look("Anna, with appointments planned")
 
     game.Click(EveryoneRow())
     local cancel = ButtonWithText(L["Cancel"], AppointmentRow("Kim Surname", outing))
@@ -611,7 +401,7 @@ local function RunWindowTest(locale)
     game.Click(ViewButton(L["Usual week"]))
     game.Click(Cell(4, "evening"))
     Check("In the usual week, an evening plans the next such day", Shows(ns.WhenText(Appointments.NextStart(clock, 4, 20, os.date, os.time))), true)
-    Look("Times tab, Everyone, planning from the usual week")
+    Look("Everyone, planning from the usual week")
     game.Click(Cell(4, "evening"))
 
     -- Today, an evening that has begun already: the next half hour instead. START is a Monday at 01:53,
@@ -637,18 +427,17 @@ local function RunWindowTest(locale)
 
     -- A month later, nobody has changed their week: old free times and dungeons stop counting.
     clock = START + 31 * 24 * 60 * 60
-    game.Click(game.Tab(TIMES))
     game.Click(EveryoneRow())
     Check("A month later: your and Anna's Thursday evening don't count for Everyone any more",
         FakeGame.Plain(Cell(4, "evening").text._text), "")
     Check("... and the line under the week says nobody entered evenings lately",
         Shows(L["Nobody has entered evenings in the last 30 days. Click your name on the left to enter yours."]), true)
-    Look("Times tab, Everyone, a month later")
+    Look("Everyone, a month later")
     game.Click(game.PlayerRow("Anna"))
     Check("Anna's page says her week is old and not counted",
         Shows(string.format(L["Shared by %s's own IPforEVER, %s. Over 30 days old: not counted for Everyone."],
             "Anna", string.format(L["%d days ago"], 31))), true)
-    Look("Times tab, Anna, a month later")
+    Look("Anna, a month later")
     local function StillRightButton()
         return game.Find(function(o) return o._kind == "Button" and o._text == L["Still right"] end)
     end
@@ -657,7 +446,7 @@ local function RunWindowTest(locale)
     Check("Your page asks if your times and dungeons are still right",
         tostring(Shows(L["Your evenings and dungeons are over 30 days old and don't count for Everyone. Still right?"]))
         .. " " .. tostring(StillRightButton():IsVisible()), "true true")
-    Look("Times tab, you, a month later")
+    Look("you, a month later")
     game.Click(StillRightButton())
     local mine = ns.db.players["Kim Surname"]
     Check("\"Still right\" makes them fresh, to be shared again", mine.slotsTime .. " " .. mine.needsTime, clock .. " " .. clock)

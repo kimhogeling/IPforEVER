@@ -14,14 +14,14 @@ that a beginner can follow.
 
 Files load in the order `IPforEVER.toc` lists them, and share one table: `local _, ns = ...`.
 
-- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Professions.lua`, `Sharing.lua`, `Wishes.lua`, `Appointments.lua`. Each ends with
+- **Logic, no game functions:** `Locale.lua`, `Planner.lua`, `Sharing.lua`, `Appointments.lua`. Each ends with
   `if ns then ns.X = X end return X`, so the same file loads in the game and in plain Lua.
-- **Game side:** `Data.lua` (saved data, roster, reading the game: professions, items, recipes), `UI.lua`
-  (window, player list, tabs), the tabs in their order (`TimesTab.lua`, `WishesTab.lua`, `ProfessionsTab.lua`:
-  the order in the TOC is the order of the tabs), `AppointmentsChat.lua` (appointments in
-  chat), `Comm.lua` (addon messages), `Main.lua` (events, minimap button, `/ip` commands).
-- `ns.db.tab` remembers the open tab by number. When the tabs change places, raise `tabOrder` in
-  `ns.InitData`, so everyone starts on the first tab once.
+- **Game side:** `Data.lua` (saved data, roster, dungeons, your characters), `UI.lua` (window, player list,
+  header), `AppointmentsChat.lua` (appointments in chat), `TimesPage.lua` (the right-hand side: evenings,
+  dungeons, appointments), `Comm.lua` (addon messages), `Main.lua` (events, minimap button, `/ip` commands).
+- **Focus:** the addon does one thing: who has time which evening, what they want to do, and planning it
+  together. Professions and the Need tab were removed in 0.9 (other addons do them). Keep new features on
+  that line.
 - **Tests:** `Tests/Harness.lua` and one `Tests/<Name>Tests.lua` per logic file (in the TOC, for `/ip test`);
   not in the TOC: `Tests/run.lua`, `Tests/FakeGame.lua` (a fake WoW), and the two tests that run the whole
   addon in it, `Tests/WindowTest.lua` and `Tests/GuildSimulation.lua`.
@@ -73,19 +73,8 @@ docs don't always apply.
 - **Your name:** `UnitName("player")` gives only the first name ("Halsin"), while the guild roster has
   "Halsin Pierog". Find yourself with `Planner.OwnName`, which compares `UnitGUID("player")` with the
   roster's 17th value. Use `ns.OwnPlayerKey()` for your key in `ns.db.players`.
-- **Professions:** the IDs from `GetProfessionInfo` are wrong, so professions are matched by their
-  **name** (`Professions.ByName`). The name is in the client's language: English and German are in
-  `Professions.LIST`; others come from `C_TradeSkillUI.GetTradeSkillDisplayName` (`Professions.LocalNames`),
-  which works on Forever with the classic skill line IDs (checked on a German client: 165 → "Lederverarbeitung").
-  Test new matching code with a German name. `GetProfessions` returns nil gaps: walk `select("#", ...)`.
 - **Secret values:** some game values can't be used by addons (in combat, in dungeons). Pass game
   values through `ns.Plain`, which turns them into nil.
-- **Items:** `GetItemInfo`, `GetItemInfoInstant` and `GetItemCount` are only under `C_Item`. The name is nil
-  until the game has seen the item: `ns.ItemInfo` asks the server, and `GET_ITEM_INFO_RECEIVED` follows.
-- **Shift-clicked links** go through `ChatFrameUtil.InsertLink` (older clients: `ChatEdit_InsertLink`):
-  hook it with `hooksecurefunc`, never replace it. A hook can't tell the game it took the link, so for a stack
-  in the bags the game also opens `StackSplitFrame`, which takes the number keys: close it a frame later
-  (`C_Timer.After(0, ...)`), like Auctionator does.
 - **New events:** register ones that may not exist on Forever with `pcall(frame.RegisterEvent, frame, "X")`:
   the game refuses unknown events with an error.
 - **Script handlers get more than the frame.** Never pass a widget method as a handler
@@ -94,7 +83,6 @@ docs don't always apply.
 - **Dates:** the game has `date()` and `time()` (plain Lua's `os.date` and `os.time`, in the player's computer
   time), not `os`. Logic files take them as arguments (see `Appointments.At`); compare them with
   `GetServerTime()`, which is the same kind of number.
-- **Tabs:** use `PanelTabButtonTemplate`. `CharacterFrameTabButtonTemplate` doesn't exist here.
 - **Addon messages:** the server allows about 10 per 10 seconds. Never call `SendAddonMessage`
   directly: queue through the outbox in `Comm.lua`, which sends one every 2 s.
 
@@ -112,12 +100,13 @@ those not in the guild right now (`inGuild == false`).
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `professionsTime`, `slotsTime`, `needsTime`, `wishesTime`, `promisesTime`, `appointmentsTime`, `signupsTime` and `daysTime` set means "from the player
+- `slotsTime`, `needsTime`, `appointmentsTime`, `signupsTime` and `daysTime` set means "from the player
   themselves, shareable"; nil means not shared.
 - **Each player enters only their own data** (since 0.7): the window changes nothing of anyone but your own
   characters (`ns.IsYours`). Everyone else's comes from their own IPforEVER. Keep it that way. Hand entries
   for others from older versions are removed at login (`Sharing.DropHandEntries`).
-- `crafts` (your characters only): what each profession can make, read from its window. Never shared.
+- Professions, wishes, promises and crafts of versions before 0.9 are removed at login
+  (`Sharing.DropRemovedKinds`).
 - `yourCharacters`: your account's characters, played since 0.5 (`ns.IsYours`). What you enter for them
   is yours to share.
 
@@ -125,14 +114,14 @@ those not in the guild right now (`inGuild == false`).
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Eight kinds of records (`P` professions, `T` free times in the usual week, `N` dungeons still needed, `W`
-  wishes, `B` promises to bring a wish, `A` appointments, `S` answers to appointments, `D` free or not on a
-  date of the next 7 days) and the request `R`.
+- Five kinds of records (`T` free times in the usual week, `N` dungeons a player wants to do, `A`
+  appointments, `S` answers to appointments, `D` free or not on a date of the next 7 days) and the request `R`.
   Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
-  in `Sharing.lua`'s `KINDS`; the rules below then apply to it too.
+  in `Sharing.lua`'s `KINDS`; the rules below then apply to it too. `P`, `W` and `B` (professions, wishes,
+  promises before 0.9) are retired: never reuse them.
 - Every message is 255 characters or less.
 - Newest wins (by `GetServerTime`), each kind by its own time; your own record is never overwritten by a
-  message (except free times and dungeons on a computer that has none of yours yet); data without a time
+  message (except on a computer that has none of yours yet); data without a time
   is never sent.
 - Records more than `Sharing.MAX_AHEAD` (5 min) ahead of the realm clock are turned away, never stored or
   passed on. Wrong data about you is answered with your own record, re-timed to win ("corrected").

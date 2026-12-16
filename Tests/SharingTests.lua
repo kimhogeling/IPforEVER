@@ -8,16 +8,8 @@ local _, ns = ...   -- in the game: the addon's name and shared table; outside: 
 
 local function DefineTests(Sharing, test, expect)
 
-    local LEATHERWORKING, FIRST_AID = 165, 129
     local DEADMINES, RUINS_OF_LORDAERON = 799, 1982   -- Group Finder IDs
     local NOW = 1000   -- the realm's clock (GetServerTime) when a message arrives
-
-    -- A player as the addon saves them. professionsTime is when their own game
-    -- read their professions; nil means you entered them by hand.
-    local function NewPlayer(professions, time, inGuild)
-        return { class = "DRUID", level = 16, slots = {}, needs = {},
-                 professions = professions, professionsTime = time, inGuild = inGuild }
-    end
 
     -- A player with free times (slots) and dungeons still needed (needs).
     -- slotsTime and needsTime: when they entered them themselves; nil means by hand.
@@ -27,52 +19,12 @@ local function DefineTests(Sharing, test, expect)
     end
 
     -- A message as Decode returns it.
-    local function Record(owner, time, professions)
-        return { kind = "P", owner = owner, time = time, data = professions }
-    end
     local function Times(owner, time, slots)
         return { kind = "T", owner = owner, time = time, data = slots }
     end
     local function Needs(owner, time, needs)
         return { kind = "N", owner = owner, time = time, data = needs }
     end
-
-    ---------------------------------------------------------------------------
-    -- The messages: professions
-    ---------------------------------------------------------------------------
-
-    test("Encode P writes a player's professions as one short line", function()
-        local player = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 89 },
-                                   [FIRST_AID] = { max = 75, skill = 50 } }, 1796000000)
-        expect(Sharing.Encode("P", "Halsin Pierog", player),
-            "P\tHalsin Pierog\t1796000000\t129:50:75,165:89:150")
-    end)
-
-    test("Encode shares nothing that was entered by hand", function()
-        expect(Sharing.Encode("P", "Anna", NewPlayer({ [LEATHERWORKING] = { max = 150 } }, nil)), nil)
-    end)
-
-    test("Encode passes on nothing dated in the future (made up or broken)", function()
-        local some = { [LEATHERWORKING] = { max = 150, skill = 89 } }
-        expect(Sharing.Encode("P", "Anna", NewPlayer(some, NOW + 3600), NOW), nil)
-        expect(Sharing.Encode("P", "Anna", NewPlayer(some, NOW - 600), NOW), "P\tAnna\t400\t165:89:150")
-    end)
-
-    test("A shared line reads back as the same professions", function()
-        local player = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 89 },
-                                   [FIRST_AID] = { max = 75, skill = 50 } }, 1796000000)
-        local message = Sharing.Decode(Sharing.Encode("P", "Halsin Pierog", player))
-        expect(message, Record("Halsin Pierog", 1796000000, player.professions))
-    end)
-
-    test("Even all twelve professions and a long name fit in one message", function()
-        local professions = {}
-        for _, id in ipairs({ 171, 164, 333, 202, 165, 197, 182, 186, 393, 185, 129, 356 }) do
-            professions[id] = { max = 300, skill = 300 }
-        end
-        local text = Sharing.Encode("P", "Isabella Vonkastilien-Some Realm", NewPlayer(professions, 1796000000))
-        expect(#text <= 255, true)   -- the most one addon message can carry
-    end)
 
     ---------------------------------------------------------------------------
     -- The messages: free times (T) and dungeons still needed (N)
@@ -133,75 +85,6 @@ local function DefineTests(Sharing, test, expect)
         local name = "Isabella Vonkastilien-Some Realm"
         expect(#Sharing.Encode("T", name, player) <= 255, true)
         expect(#Sharing.Encode("N", name, player) <= 255, true)
-    end)
-
-    ---------------------------------------------------------------------------
-    -- The messages: wishes (W) and promises to bring them (B)
-    ---------------------------------------------------------------------------
-
-    local RAGE_POTION, MAGEROYAL, LINEN_BAG = 5631, 785, 4238
-
-    test("Encode W writes a player's wishes: item ID and how many, smallest ID first", function()
-        local player = { wishes = { [RAGE_POTION] = 5, [MAGEROYAL] = 20 }, wishesTime = 1796000000 }
-        expect(Sharing.Encode("W", "Ben Jones", player), "W\tBen Jones\t1796000000\t785:20,5631:5")
-    end)
-
-    test("Encode B writes what a player promised to bring: whose wish, which item", function()
-        local player = { promises = { ["Ben Jones"] = { [RAGE_POTION] = true },
-                                      ["Anna Smith"] = { [LINEN_BAG] = true, [MAGEROYAL] = true } },
-                         promisesTime = 1796000000 }
-        expect(Sharing.Encode("B", "Halsin Pierog", player),
-            "B\tHalsin Pierog\t1796000000\tAnna Smith:785;Anna Smith:4238;Ben Jones:5631")
-    end)
-
-    test("Shared wishes and promises read back the same", function()
-        local player = { wishes = { [RAGE_POTION] = 5, [MAGEROYAL] = 20 }, wishesTime = 300,
-                         promises = { ["Ben Jones"] = { [RAGE_POTION] = true, [LINEN_BAG] = true } }, promisesTime = 400 }
-        expect(Sharing.Decode(Sharing.Encode("W", "Anna", player)),
-            { kind = "W", owner = "Anna", time = 300, data = player.wishes })
-        expect(Sharing.Decode(Sharing.Encode("B", "Anna", player)),
-            { kind = "B", owner = "Anna", time = 400, data = player.promises })
-        expect(Sharing.Decode("W\tAnna\t300\t"), { kind = "W", owner = "Anna", time = 300, data = {} })
-        expect(Sharing.Decode("B\tAnna\t300\t"), { kind = "B", owner = "Anna", time = 300, data = {} })
-    end)
-
-    test("A full wishlist and every promise allowed fit in one message each, even with long names", function()
-        local wishes, promises = {}, {}
-        for i = 1, 12 do   -- Wishes.MAX_WISHES, with item IDs as long as Forever's get
-            wishes[250000 + i] = 200
-        end
-        for i = 1, 5 do    -- Wishes.MAX_PROMISES, each to someone with a long name
-            promises["Isabella Vonkastilien-Realm " .. i] = { [250000 + i] = true }
-        end
-        local player = { wishes = wishes, wishesTime = 1796000000, promises = promises, promisesTime = 1796000000 }
-        local name = "Isabella Vonkastilien-Some Realm"
-        expect(#Sharing.Encode("W", name, player) <= 255, true)
-        expect(#Sharing.Encode("B", name, player) <= 255, true)
-    end)
-
-    test("Decode turns away broken wishes and promises", function()
-        expect(Sharing.Decode("W\tBen\t100\t5631"), nil)                -- how many is missing
-        expect(Sharing.Decode("W\tBen\t100\t5631:0"), nil)              -- none
-        expect(Sharing.Decode("W\tBen\t100\t5631:201"), nil)            -- more than anyone may wish for
-        expect(Sharing.Decode("W\tBen\t100\t5631:5,,785:1"), nil)       -- an empty part
-        expect(Sharing.Decode("B\tBen\t100\t:5631"), nil)               -- whose wish is missing
-        expect(Sharing.Decode("B\tBen\t100\tAnna:x"), nil)              -- the item isn't a number
-        expect(Sharing.Decode("B\tBen\t100\tAnna"), nil)
-        local many = {}
-        for i = 1, 13 do table.insert(many, i .. ":1") end
-        expect(Sharing.Decode("W\tBen\t100\t" .. table.concat(many, ",")), nil)   -- more wishes than allowed
-        many = {}
-        for i = 1, 6 do table.insert(many, "Anna:" .. i) end
-        expect(Sharing.Decode("B\tBen\t100\t" .. table.concat(many, ";")), nil)   -- more promises than allowed
-    end)
-
-    test("Apply takes in wishes and promises like the other kinds", function()
-        local players = { Ben = { slots = {}, needs = {} } }
-        expect(Sharing.Apply(players, { kind = "W", owner = "Ben", time = 100, data = { [RAGE_POTION] = 5 } }, "Me", NOW), "stored")
-        expect(players.Ben.wishes, { [RAGE_POTION] = 5 })
-        expect(players.Ben.wishesTime, 100)
-        expect(Sharing.Apply(players, { kind = "B", owner = "Ben", time = 100, data = { Anna = { [785] = true } } }, "Me", NOW), "stored")
-        expect(players.Ben.promises, { Anna = { [785] = true } })
     end)
 
     ---------------------------------------------------------------------------
@@ -277,7 +160,7 @@ local function DefineTests(Sharing, test, expect)
     end)
 
     test("The kinds are shared in this order, the new ones last", function()
-        expect(Sharing.KIND_ORDER, { "P", "T", "N", "W", "B", "A", "S", "D" })
+        expect(Sharing.KIND_ORDER, { "T", "N", "A", "S", "D" })
     end)
 
     ---------------------------------------------------------------------------
@@ -330,11 +213,9 @@ local function DefineTests(Sharing, test, expect)
         expect(Sharing.Decode(""), nil)
         expect(Sharing.Decode("hello"), nil)
         expect(Sharing.Decode("X\t1"), nil)                         -- a kind we don't know
-        expect(Sharing.Decode("P\tAnna"), nil)                      -- fields missing
-        expect(Sharing.Decode("P\t\t100\t165:1:75"), nil)           -- no name
-        expect(Sharing.Decode("P\tAnna\tsoon\t165:1:75"), nil)      -- the time isn't a number
-        expect(Sharing.Decode("P\tAnna\t100\t165:x:75"), nil)       -- the skill isn't a number
-        expect(Sharing.Decode("P\tAnna\t100\t165:200:150"), nil)    -- more skill than the rank allows
+        expect(Sharing.Decode("T\tAnna"), nil)                      -- fields missing
+        expect(Sharing.Decode("T\t\t100\tevening=4"), nil)          -- no name
+        expect(Sharing.Decode("T\tAnna\tsoon\tevening=4"), nil)     -- the time isn't a number
         expect(Sharing.Decode("R\t"), nil)                          -- a request without its id
         expect(Sharing.Decode("T\tAnna\t100\tevening=8"), nil)      -- there is no day 8
         expect(Sharing.Decode("T\tAnna\t100\tevening=0"), nil)      -- nor a day 0
@@ -345,102 +226,101 @@ local function DefineTests(Sharing, test, expect)
         expect(Sharing.Decode("N\tAnna\t100\t799,,800"), nil)       -- an empty part
     end)
 
+    test("Professions (P), wishes (W) and promises (B) of versions before 0.9 are ignored", function()
+        expect(Sharing.Decode("P\tAnna\t100\t165:89:150"), nil)
+        expect(Sharing.Decode("W\tAnna\t100\t5631:5"), nil)
+        expect(Sharing.Decode("B\tAnna\t100\tBen Jones:5631"), nil)
+    end)
+
     test("A request is a short line with a random id", function()
         expect(Sharing.EncodeRequest("4711"), "R\t4711")
         expect(Sharing.Decode("R\t4711"), { kind = "R", id = "4711" })
     end)
 
     ---------------------------------------------------------------------------
-    -- Which data wins: the newest from the player's own game
+    -- Which data wins: the newest from the player themselves
     ---------------------------------------------------------------------------
 
-    test("Apply saves newer professions, and they always beat ones entered by hand", function()
-        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil) }
-        local professions = { [LEATHERWORKING] = { max = 150, skill = 120 } }
-        expect(Sharing.Apply(players, Record("Anna", 100, professions), "Me", NOW), "stored")
-        expect(players.Anna.professions, professions)
-        expect(players.Anna.professionsTime, 100)
+    test("Apply saves newer free times, and they always beat ones entered by hand", function()
+        local players = { Anna = Planner({ ["1:evening"] = true }, nil) }
+        local theirs = { ["3:evening"] = true }
+        expect(Sharing.Apply(players, Times("Anna", 100, theirs), "Me", NOW), "stored")
+        expect(players.Anna.slots, theirs)
+        expect(players.Anna.slotsTime, 100)
 
-        local newer = { [LEATHERWORKING] = { max = 150, skill = 121 } }
-        expect(Sharing.Apply(players, Record("Anna", 200, newer), "Me", NOW), "stored")
-        expect(players.Anna.professions, newer)
+        local newer = { ["4:evening"] = true }
+        expect(Sharing.Apply(players, Times("Anna", 200, newer), "Me", NOW), "stored")
+        expect(players.Anna.slots, newer)
     end)
 
-    test("Apply reports older professions, so we can send ours back", function()
-        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 121 } }, 200) }
-        expect(Sharing.Apply(players, Record("Anna", 100, {}), "Me", NOW), "older")
-        expect(players.Anna.professionsTime, 200)   -- unchanged
+    test("Apply reports older records, so we can send ours back", function()
+        local players = { Anna = Planner({ ["3:evening"] = true }, 200) }
+        expect(Sharing.Apply(players, Times("Anna", 100, {}), "Me", NOW), "older")
+        expect(players.Anna.slotsTime, 200)   -- unchanged
     end)
 
     test("Apply with the same time is nothing new", function()
-        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 121 } }, 200) }
-        expect(Sharing.Apply(players, Record("Anna", 200, {}), "Me", NOW), "same")
+        local players = { Anna = Planner({ ["3:evening"] = true }, 200) }
+        expect(Sharing.Apply(players, Times("Anna", 200, {}), "Me", NOW), "same")
     end)
 
     test("Apply ignores players who aren't in our list", function()
         local players = {}
-        expect(Sharing.Apply(players, Record("Stranger", 100, {}), "Me", NOW), "ignored")
         expect(Sharing.Apply(players, Times("Stranger", 100, {}), "Me", NOW), "ignored")
+        expect(Sharing.Apply(players, Needs("Stranger", 100, {}), "Me", NOW), "ignored")
         expect(players, {})
     end)
 
     test("Apply turns away records dated in the future: made up or broken", function()
         -- Everyone's game uses the realm's clock, so a real record is never 5 minutes ahead.
-        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 150, skill = 120 } }, 100) }
-        expect(Sharing.Apply(players, Record("Anna", NOW + 3600, {}), "Me", NOW), "future")
-        expect(players.Anna.professionsTime, 100)   -- unchanged
+        local players = { Anna = Planner({ ["3:evening"] = true }, 100) }
         expect(Sharing.Apply(players, Times("Anna", NOW + 3600, {}), "Me", NOW), "future")
-        expect(Sharing.Apply(players, Record("Anna", NOW + 60, {}), "Me", NOW), "stored")   -- a minute is fine
+        expect(players.Anna.slotsTime, 100)   -- unchanged
+        expect(Sharing.Apply(players, Needs("Anna", NOW + 3600, {}), "Me", NOW), "future")
+        expect(Sharing.Apply(players, Times("Anna", NOW + 60, {}), "Me", NOW), "stored")   -- a minute is fine
     end)
 
     test("Apply replaces a saved record from the future with a real one", function()
         -- Saved before this check existed: it would otherwise win until that time comes.
-        local players = { Anna = NewPlayer({ [LEATHERWORKING] = { max = 300, skill = 1 } }, NOW + 99999) }
-        local real = { [LEATHERWORKING] = { max = 150, skill = 120 } }
-        expect(Sharing.Apply(players, Record("Anna", NOW - 10, real), "Me", NOW), "stored")
-        expect(players.Anna.professions, real)
+        local players = { Anna = Planner({ ["7:evening"] = true }, NOW + 99999) }
+        local real = { ["3:evening"] = true }
+        expect(Sharing.Apply(players, Times("Anna", NOW - 10, real), "Me", NOW), "stored")
+        expect(players.Anna.slots, real)
     end)
 
-    test("Apply never overwrites your own professions: your game knows better", function()
-        local mine = { [LEATHERWORKING] = { max = 150, skill = 89 } }
-        local players = { Me = NewPlayer(mine, 100) }
-        expect(Sharing.Apply(players, Record("Me", 50, {}), "Me", NOW), "older")   -- they have old data of yours
-        expect(Sharing.Apply(players, Record("Me", 100, mine), "Me", NOW), "same")  -- they have yours
-        expect(players.Me.professions, mine)
-        expect(players.Me.professionsTime, 100)
+    test("Apply never overwrites your own record with an older one, or the same", function()
+        local mine = { ["3:evening"] = true }
+        local players = { Me = Planner(mine, 100) }
+        expect(Sharing.Apply(players, Times("Me", 50, {}), "Me", NOW), "older")   -- they have old data of yours
+        expect(Sharing.Apply(players, Times("Me", 100, mine), "Me", NOW), "same")  -- they have yours
+        expect(players.Me.slots, mine)
+        expect(players.Me.slotsTime, 100)
     end)
 
     test("Apply corrects wrong data about you: yours gets a newer time, to send again", function()
-        local mine = { [LEATHERWORKING] = { max = 150, skill = 89 } }
-        local wrong = { [LEATHERWORKING] = { max = 300, skill = 1 } }
+        local mine = { ["3:evening"] = true }
+        local wrong = { ["1:evening"] = true }
 
-        local players = { Me = NewPlayer(mine, 100) }
-        expect(Sharing.Apply(players, Record("Me", 200, wrong), "Me", NOW), "corrected")
-        expect(players.Me.professions, mine)          -- still yours
-        expect(players.Me.professionsTime, NOW)       -- newer than theirs, so it wins everywhere
+        local players = { Me = Planner(mine, 100) }
+        expect(Sharing.Apply(players, Times("Me", 200, wrong), "Me", NOW), "corrected")
+        expect(players.Me.slots, mine)          -- still yours
+        expect(players.Me.slotsTime, NOW)       -- newer than theirs, so it wins everywhere
 
-        players = { Me = NewPlayer(mine, 100) }
-        expect(Sharing.Apply(players, Record("Me", 100, wrong), "Me", NOW), "corrected")   -- same time, other data
+        players = { Me = Planner(mine, 100) }
+        expect(Sharing.Apply(players, Times("Me", 100, wrong), "Me", NOW), "corrected")   -- same time, other data
 
-        players = { Me = NewPlayer(mine, 100) }      -- a fake a little ahead of the clock: yours goes one second later
-        expect(Sharing.Apply(players, Record("Me", NOW + 200, wrong), "Me", NOW), "corrected")
-        expect(players.Me.professionsTime, NOW + 201)
+        players = { Me = Planner(mine, 100) }      -- a fake a little ahead of the clock: yours goes one second later
+        expect(Sharing.Apply(players, Times("Me", NOW + 200, wrong), "Me", NOW), "corrected")
+        expect(players.Me.slotsTime, NOW + 201)
     end)
 
-    test("Apply can't correct data about you before your game has read yours", function()
-        local players = { Me = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil) }   -- entered by hand
-        expect(Sharing.Apply(players, Record("Me", 200, {}), "Me", NOW), "ignored")
-        expect(players.Me.professions, { [LEATHERWORKING] = { max = 75 } })
-    end)
-
-    test("Apply: free times follow the same rules, with a time of their own", function()
+    test("Apply: each kind has a time of its own", function()
         local players = { Anna = Planner({ ["1:late"] = true }, nil) }   -- entered by hand
         local theirs = { ["3:evening"] = true }
         expect(Sharing.Apply(players, Times("Anna", 100, theirs), "Me", NOW), "stored")
         expect(players.Anna.slots, theirs)
         expect(players.Anna.slotsTime, 100)
-        expect(players.Anna.professionsTime, nil)   -- the other kinds are untouched
-        expect(players.Anna.needsTime, nil)
+        expect(players.Anna.needsTime, nil)   -- the other kinds are untouched
         expect(Sharing.Apply(players, Times("Anna", 50, {}), "Me", NOW), "older")
         expect(Sharing.Apply(players, Times("Anna", 100, theirs), "Me", NOW), "same")
         expect(players.Anna.slots, theirs)
@@ -464,7 +344,7 @@ local function DefineTests(Sharing, test, expect)
     end)
 
     test("Apply gives you back your own free times and dungeons, if you have none here (a new computer)", function()
-        -- Unlike professions, your game can't read these: the guild's copy is all there is.
+        -- Your game can't read these: the guild's copy is all there is.
         local players = { Me = Planner() }
         expect(Sharing.Apply(players, Times("Me", 100, { ["3:evening"] = true }), "Me", NOW), "stored")
         expect(Sharing.Apply(players, Needs("Me", 100, { [DEADMINES] = true }), "Me", NOW), "stored")
@@ -474,19 +354,20 @@ local function DefineTests(Sharing, test, expect)
     end)
 
     test("AllShared lists every record that came from the player themselves, by name, then kind", function()
-        local some = { [LEATHERWORKING] = { max = 75, skill = 10 } }
+        local some = { ["3:evening"] = true }
         local players = {
-            Zed  = NewPlayer(some, 100),
-            anna = NewPlayer(some, 100),
-            Ben  = NewPlayer(some, nil),          -- entered by hand
-            Gone = NewPlayer(some, 100, false),   -- left the guild
+            Zed  = Planner(some, 100),
+            anna = Planner(some, 100),
+            Ben  = Planner(some, nil),          -- entered by hand
+            Gone = Planner(some, 100),          -- left the guild
         }
+        players.Gone.inGuild = false
         players.anna.needsTime = 100
-        players.Ben.slotsTime = 100
+        players.Ben.needsTime = 100
         expect(Sharing.AllShared(players), {
-            { kind = "P", name = "anna" }, { kind = "N", name = "anna" },
-            { kind = "T", name = "Ben" },
-            { kind = "P", name = "Zed" },
+            { kind = "T", name = "anna" }, { kind = "N", name = "anna" },
+            { kind = "N", name = "Ben" },
+            { kind = "T", name = "Zed" },
         })
     end)
 
@@ -531,39 +412,52 @@ local function DefineTests(Sharing, test, expect)
         expect(player.needsTime, nil)
     end)
 
-    test("ClaimOldEntries keeps times that are already there, and never touches professions", function()
+    test("ClaimOldEntries keeps times that are already there", function()
         local player = Planner({ ["3:evening"] = true }, 100, { [DEADMINES] = true }, nil)
-        player.professions = { [LEATHERWORKING] = { max = 75 } }
         expect(Sharing.ClaimOldEntries(player, NOW), true)
         expect(player.slotsTime, 100)
         expect(player.needsTime, NOW)
-        expect(player.professionsTime, nil)   -- professions come from your game, not from here
         expect(Sharing.ClaimOldEntries(player, NOW), false)
     end)
 
     test("DropHandEntries: what was entered by hand for others goes, what they shared stays", function()
         local players = {
             Anna = Planner({ ["3:evening"] = true }, nil, { [DEADMINES] = true }, 100),   -- times by hand, dungeons hers
-            Ben  = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil),                  -- professions by hand
-            Carl = NewPlayer({ [LEATHERWORKING] = { max = 75, skill = 10 } }, 100),      -- his own
+            Ben  = Planner(nil, nil, { [DEADMINES] = true }, nil),                      -- dungeons by hand
+            Carl = Planner({ ["4:evening"] = true }, 100),                               -- his own
         }
         expect(Sharing.DropHandEntries(players, {}), 2)
         expect(players.Anna.slots, {})
         expect(players.Anna.needs, { [DEADMINES] = true })
-        expect(players.Ben.professions, {})
-        expect(players.Carl.professions, { [LEATHERWORKING] = { max = 75, skill = 10 } })
+        expect(players.Ben.needs, {})
+        expect(players.Carl.slots, { ["4:evening"] = true })
         expect(Sharing.DropHandEntries(players, {}), 0)   -- nothing left to drop
     end)
 
     test("DropHandEntries keeps everything of your own characters, shared yet or not", function()
         local players = {
             Me  = Planner({ ["3:evening"] = true }, nil, { [DEADMINES] = true }, nil),
-            Alt = NewPlayer({ [LEATHERWORKING] = { max = 75 } }, nil),
+            Alt = Planner({ ["5:evening"] = true }, nil),
         }
         expect(Sharing.DropHandEntries(players, { Me = true, Alt = true }), 0)
         expect(players.Me.slots, { ["3:evening"] = true })
         expect(players.Me.needs, { [DEADMINES] = true })
-        expect(players.Alt.professions, { [LEATHERWORKING] = { max = 75 } })
+        expect(players.Alt.slots, { ["5:evening"] = true })
+    end)
+
+    test("DropRemovedKinds: professions, wishes and promises of versions before 0.9 go, the rest stays", function()
+        local players = {
+            Anna = { level = 16, slots = { ["3:evening"] = true }, slotsTime = 100,
+                     professions = { [165] = { max = 150, skill = 89 } }, professionsTime = 100,
+                     wishes = { [5631] = 5 }, wishesTime = 100,
+                     promises = { Ben = { [785] = true } }, promisesTime = 100,
+                     crafts = { Leatherworking = { [4238] = true } } },
+            Ben  = { level = 20, needs = { [DEADMINES] = true }, needsTime = 100 },
+        }
+        expect(Sharing.DropRemovedKinds(players), true)
+        expect(players.Anna, { level = 16, slots = { ["3:evening"] = true }, slotsTime = 100 })
+        expect(players.Ben, { level = 20, needs = { [DEADMINES] = true }, needsTime = 100 })
+        expect(Sharing.DropRemovedKinds(players), false)   -- nothing left to drop
     end)
 
     ---------------------------------------------------------------------------
@@ -573,7 +467,7 @@ local function DefineTests(Sharing, test, expect)
     test("The outbox hands out one message at a time, each once it is due", function()
         local outbox = Sharing.NewOutbox()
         Sharing.Queue(outbox, { text = "R\t1" }, 10)
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "anna" }, 5)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "anna" }, 5)
         expect(Sharing.Next(outbox, 4), nil)
         expect(Sharing.Next(outbox, 5).text, "anna")
         expect(Sharing.Next(outbox, 9), nil)
@@ -583,20 +477,20 @@ local function DefineTests(Sharing, test, expect)
 
     test("A newer record replaces the waiting one, and goes at the earlier time", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "old" }, 30)
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 200, text = "new" }, 40)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "old" }, 30)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 200, text = "new" }, 40)
         expect(Sharing.Next(outbox, 30).text, "new")
         expect(Sharing.Next(outbox, 99), nil)
 
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 300, text = "later" }, 30)
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 400, text = "sooner" }, 5)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 300, text = "later" }, 30)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 400, text = "sooner" }, 5)
         expect(Sharing.Next(outbox, 5).text, "sooner")
     end)
 
     test("An older record than the waiting one is dropped", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 200, text = "new" }, 30)
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "old" }, 10)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 200, text = "new" }, 30)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "old" }, 10)
         expect(Sharing.Next(outbox, 29), nil)
         expect(Sharing.Next(outbox, 30).text, "new")
         expect(Sharing.Next(outbox, 99), nil)
@@ -604,43 +498,43 @@ local function DefineTests(Sharing, test, expect)
 
     test("A player's records of different kinds wait side by side", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "professions" }, 10)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "appointments" }, 10)
         Sharing.Queue(outbox, { kind = "T", owner = "Anna", time = 100, text = "times" }, 10)
         Sharing.Queue(outbox, { kind = "N", owner = "Anna", time = 100, text = "needs" }, 10)
-        expect(Sharing.Next(outbox, 10).text, "professions")
+        expect(Sharing.Next(outbox, 10).text, "appointments")
         expect(Sharing.Next(outbox, 10).text, "times")
         expect(Sharing.Next(outbox, 10).text, "needs")
     end)
 
     test("Heard: once someone else sent a player's record, ours isn't needed", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "anna" }, 10)
-        Sharing.Queue(outbox, { kind = "P", owner = "Ben", time = 100, text = "ben" }, 10)
-        Sharing.Heard(outbox, "P", "Anna", 100)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "anna" }, 10)
+        Sharing.Queue(outbox, { kind = "A", owner = "Ben", time = 100, text = "ben" }, 10)
+        Sharing.Heard(outbox, "A", "Anna", 100)
         expect(Sharing.Next(outbox, 10).text, "ben")
         expect(Sharing.Next(outbox, 10), nil)
     end)
 
     test("Heard keeps ours when it is newer than what was sent", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 200, text = "anna" }, 10)
-        Sharing.Heard(outbox, "P", "Anna", 100)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 200, text = "anna" }, 10)
+        Sharing.Heard(outbox, "A", "Anna", 100)
         expect(Sharing.Next(outbox, 10).text, "anna")
     end)
 
     test("Heard only drops the kind that was sent", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 100, text = "professions" }, 10)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 100, text = "appointments" }, 10)
         Sharing.Queue(outbox, { kind = "T", owner = "Anna", time = 100, text = "times" }, 10)
         Sharing.Heard(outbox, "T", "Anna", 100)
-        expect(Sharing.Next(outbox, 10).text, "professions")
+        expect(Sharing.Next(outbox, 10).text, "appointments")
         expect(Sharing.Next(outbox, 10), nil)
     end)
 
     test("PutBack puts a message first in line, to try again", function()
         local outbox = Sharing.NewOutbox()
-        Sharing.Queue(outbox, { kind = "P", owner = "Anna", time = 1, text = "anna" }, 0)
-        Sharing.Queue(outbox, { kind = "P", owner = "Ben", time = 1, text = "ben" }, 0)
+        Sharing.Queue(outbox, { kind = "A", owner = "Anna", time = 1, text = "anna" }, 0)
+        Sharing.Queue(outbox, { kind = "A", owner = "Ben", time = 1, text = "ben" }, 0)
         local first = Sharing.Next(outbox, 0)
         Sharing.PutBack(outbox, first)
         expect(Sharing.Next(outbox, 0).text, "anna")

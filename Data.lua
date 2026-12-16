@@ -16,7 +16,7 @@ local L = ns.L
 -- Entries in blocks that are gone (there were "afternoon" and "late" until
 -- 0.8) are dropped at login (ns.TidyTimes).
 ns.DAYS = { L["Mon"], L["Tue"], L["Wed"], L["Thu"], L["Fri"], L["Sat"], L["Sun"] }
--- hour: when the block starts, for an appointment planned from the grid (TimesTab.lua).
+-- hour: when the block starts, for an appointment planned from the grid (TimesPage.lua).
 ns.BLOCKS = {
     { id = "evening", label = L["from 20:00"], hour = 20 },
 }
@@ -53,9 +53,9 @@ ns.Plain = Plain
 -- The guild the addon works in. In any other guild (or none) it stays quiet:
 -- it reads no roster, sends and takes in no messages, and changes no saved
 -- data. The saved data is one list for your whole account, so another guild's
--- members would mix with ours, and tidying up would drop your promises and
--- answers to IPforEVER's wishes and appointments (their players aren't in
--- that guild). For now: IPforEVER only.
+-- members would mix with ours, and tidying up would drop your answers to
+-- IPforEVER's appointments (their players aren't in that guild). For now:
+-- IPforEVER only.
 ns.GUILD = "IPforEVER"
 
 -- Your guild's name, or nil when you're not in a guild (or the game
@@ -104,13 +104,10 @@ function ns.InitData()
     -- The saved file is the same for all characters of your account, so this
     -- fills up as you play them. See ns.IsYours.
     IPforEVERDB.yourCharacters = IPforEVERDB.yourCharacters or {}
-    -- The window remembers its tab by number. When the tabs change places
-    -- (0.8: Times & Appointments first, the Dungeons tab gone), start on the
-    -- first one once.
-    if IPforEVERDB.tabOrder ~= 3 then
-        IPforEVERDB.tab = nil
-        IPforEVERDB.tabOrder = 3
-    end
+    -- Until 0.9 the window had tabs, and remembered which one was open.
+    IPforEVERDB.tab, IPforEVERDB.tabOrder = nil, nil
+    -- Until 0.9 the addon also kept professions and a wishlist (the Need tab).
+    ns.Sharing.DropRemovedKinds(IPforEVERDB.players)
     ns.db = IPforEVERDB
 end
 
@@ -169,7 +166,7 @@ function ns.ReadRoster()
 end
 
 ---------------------------------------------------------------------------
--- Your own professions
+-- You and your characters
 ---------------------------------------------------------------------------
 
 -- The name you have in the saved players (the guild roster's name for you,
@@ -187,98 +184,6 @@ function ns.IsYours(name)
     return name ~= nil and (name == ns.OwnPlayerKey() or ns.db.yourCharacters[name] == true)
 end
 
--- What the game says about your professions: { { name = "Mining", skill = 142, max = 150 }, ... }
--- Asks two ways, like other addons on this client do, and keeps each name once.
--- Names that aren't professions (weapon skills, languages) are sorted out later.
-local function ReadProfessionsFromGame()
-    local readings, seen = {}, {}
-    local function Add(name, skill, max)
-        name, skill, max = Plain(name), Plain(skill), Plain(max)
-        if name and skill and max and not seen[name] then
-            seen[name] = true
-            table.insert(readings, { name = name, skill = skill, max = max })
-        end
-    end
-
-    -- 1. Your professions, by their place in the spellbook. Empty places are nil,
-    --    so walk all the values GetProfessions returns instead of stopping at a gap.
-    local function AddByIndexes(...)
-        for i = 1, select("#", ...) do
-            local index = select(i, ...)
-            if index then
-                local ok, name, _, skill, max = pcall(GetProfessionInfo, index)
-                if ok then
-                    Add(name, skill, max)
-                end
-            end
-        end
-    end
-    if GetProfessions and GetProfessionInfo then
-        AddByIndexes(GetProfessions())
-    end
-
-    -- 2. The character sheet's skill list (with headers like "Professions" in between).
-    if GetNumSkillLines and GetSkillLineInfo then
-        for i = 1, Plain(GetNumSkillLines()) or 0 do
-            local name, isHeader, _, skill, _, _, max = GetSkillLineInfo(i)
-            if not isHeader then
-                Add(name, skill, max)
-            end
-        end
-    end
-    return readings
-end
-
--- Asks the game for a profession's name in your game's language, by its skill
--- line: 165 -> "Lederverarbeitung" in German. Nil if the game can't say.
-local function AskGameForName(id)
-    local NameOf = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
-    if not NameOf then
-        return nil
-    end
-    local ok, name = pcall(NameOf, id)   -- pcall: a failing question shouldn't stop the addon
-    name = ok and Plain(name)
-    if type(name) == "string" and name ~= "" then
-        return name
-    end
-    return nil
-end
-
--- The professions' names in your game's language, e.g. { Minage = 186 } in French.
--- English and German work even without this (Professions.lua knows them).
-local function ProfessionNamesFromGame()
-    return ns.Professions.LocalNames(AskGameForName)
-end
-
--- A profession's name to show in the window: the game's own name in your
--- language, or else the German or English name from Professions.LIST.
-function ns.ProfessionName(profession)
-    return AskGameForName(profession.id)
-        or (ns.locale == "deDE" and profession.de)
-        or profession.name
-end
-
--- Fills in your current character's professions from the game, and shares
--- them with the guild when they changed (Comm.lua). Returns true if they changed.
--- Does nothing until you're in the player list.
-function ns.ReadOwnProfessions()
-    local key = ns.OwnPlayerKey()
-    if not key then
-        return false
-    end
-    -- GetServerTime: the realm's clock, the same for everyone. Newest data wins.
-    local changed = ns.Professions.SetFromGame(ns.db.players[key], ReadProfessionsFromGame(), GetServerTime(),
-        ProfessionNamesFromGame())
-    if changed then
-        ns.ShareYours("P", key)
-    end
-    return changed
-end
-
----------------------------------------------------------------------------
--- Items and recipes, for the wishlist (Wishes.lua, WishesTab.lua)
----------------------------------------------------------------------------
-
 -- Your characters, { ["Halsin Pierog"] = true, ["Martuk Pierog"] = true }: the
 -- one you're on, and the others you played on this computer (see ns.IsYours).
 function ns.YourCharacters()
@@ -291,86 +196,6 @@ function ns.YourCharacters()
         yours[me] = true
     end
     return yours
-end
-
--- What the game knows about an item: { name = "Rage Potion", link = "|c...|h[Rage Potion]|h|r",
--- icon = 136224 }, or nil if there's no item with that ID.
--- The game only knows the names of items it has seen lately. For the others,
--- name and link are nil: this asks the server, and the game sends the
--- GET_ITEM_INFO_RECEIVED event when the answer is there (see WishesTab.lua).
--- The icon is always known.
-function ns.ItemInfo(itemID)
-    if not (C_Item and C_Item.GetItemInfoInstant and C_Item.GetItemInfo) then
-        return nil
-    end
-    -- pcall: a strange item ID shouldn't stop the addon.
-    local ok, id, _, _, _, icon = pcall(C_Item.GetItemInfoInstant, itemID)
-    if not ok or not Plain(id) then
-        return nil   -- no such item
-    end
-    local name, link
-    ok, name, link = pcall(C_Item.GetItemInfo, itemID)
-    if not ok then
-        name, link = nil, nil
-    end
-    name, link = Plain(name), Plain(link)
-    if not name and C_Item.RequestLoadItemDataByID then
-        pcall(C_Item.RequestLoadItemDataByID, itemID)
-    end
-    return { name = name, link = link, icon = Plain(icon) }
-end
-
--- An item for chat and the window: its link ("[Rage Potion]" in the color of
--- its quality), or "Item 5631" while the game doesn't know its name yet.
-function ns.ItemText(itemID)
-    local info = ns.ItemInfo(itemID)
-    return info and info.link or string.format(L["Item %d"], itemID)
-end
-
--- How many of an item you have, in your bags and your bank.
-function ns.ItemCount(itemID)
-    if not (C_Item and C_Item.GetItemCount) then
-        return 0
-    end
-    local ok, count = pcall(C_Item.GetItemCount, itemID, true)   -- true: count the bank too
-    return ok and Plain(count) or 0
-end
-
--- Reads which items your open profession window can make, and remembers them
--- for this character (Wishes.SetCrafts), so the addon can tell you when a guild
--- member wishes for one. Someone else's window (linked in chat) or the guild's
--- list of crafters don't count. Returns true if what you can make changed.
-function ns.ReadOwnRecipes()
-    local key = ns.OwnPlayerKey()
-    local T = C_TradeSkillUI
-    if not (key and T and T.GetAllRecipeIDs and T.GetRecipeInfo and T.GetRecipeSchematic) then
-        return false
-    end
-    -- pcall: these functions differ between game versions; a surprise shouldn't stop the addon.
-    local ok, changed = pcall(function()
-        if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then
-            return false
-        end
-        local items = {}
-        for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
-            local recipe = T.GetRecipeInfo(recipeID)
-            if recipe and Plain(recipe.learned) then
-                local schematic = T.GetRecipeSchematic(recipeID, false)
-                local itemID = schematic and Plain(schematic.outputItemID)
-                if itemID then
-                    table.insert(items, itemID)
-                end
-            end
-        end
-        if #items == 0 then
-            return false   -- the list isn't there yet, or the profession makes no items (Enchanting): keep what we had
-        end
-        -- The profession's name, to keep each profession's items apart.
-        local profession = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
-        local name = profession and (Plain(profession.professionName) or Plain(profession.professionID))
-        return ns.Wishes.SetCrafts(ns.db.players[key], tostring(name or "?"), items)
-    end)
-    return ok and changed == true
 end
 
 ---------------------------------------------------------------------------

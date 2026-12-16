@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: IPforEVER
-## Notes: Our guild addon: see who has time when, plan dungeon runs and meetups, say what you need, and see who has which profession.
-## Notes-deDE: Unser Gilden-Addon: sehen, wer wann Zeit hat, Dungeons und Treffen planen, sagen, was man braucht, und sehen, wer welchen Beruf hat.
+## Notes: Our guild addon: who has time which evening, what they want to do, and plan it together.
+## Notes-deDE: Unser Gilden-Addon: wer an welchem Abend Zeit hat, worauf er Lust hat, und gemeinsam planen.
 ## Version: 0.8.0
 ## SavedVariables: IPforEVERDB
 
@@ -14,25 +14,19 @@ Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
 # The logic (no game functions), and its tests (/ip test).
 Locale.lua
 Planner.lua
-Professions.lua
 Sharing.lua
-Wishes.lua
 Appointments.lua
 Tests/Harness.lua
 Tests/LocaleTests.lua
 Tests/PlannerTests.lua
-Tests/ProfessionsTests.lua
 Tests/SharingTests.lua
-Tests/WishesTests.lua
 Tests/AppointmentsTests.lua
 
-# The game side: saved data, the window and its tabs, sharing with the guild,
+# The game side: saved data, the window and its page, sharing with the guild,
 # then startup and commands.
 Data.lua
 UI.lua
 AppointmentsChat.lua
-TimesTab.lua
-WishesTab.lua
-ProfessionsTab.lua
+TimesPage.lua
 Comm.lua
 Main.lua

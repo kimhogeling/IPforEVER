@@ -1,12 +1,12 @@
 -- UI.lua
--- The window: players on the left, and tabs along the bottom (Dungeons,
--- Professions, Wishes, Appointments) that change what the right-hand side shows.
+-- The window: players on the left, and on the right their evenings, the
+-- dungeons they want to do, and the guild's appointments.
 --
 -- Click a player to see what they shared; on your own name, you fill in yours.
 -- Click "Everyone" to see the whole guild at once.
 --
--- Each tab's page lives in its own file (TimesTab.lua, WishesTab.lua,
--- ProfessionsTab.lua) and uses the helpers in ns.UI below.
+-- The right-hand side lives in its own file (TimesPage.lua) and uses the
+-- helpers in ns.UI below.
 
 local _, ns = ...
 local Planner = ns.Planner
@@ -156,60 +156,19 @@ function ns.ToggleWindow()
 end
 
 ---------------------------------------------------------------------------
--- Tabs: one page each
+-- The page: the right-hand side (TimesPage.lua)
 ---------------------------------------------------------------------------
 
-local pages, tabs = {}, {}
-local currentPage = 1
+local page = nil
 
--- Shows one tab's page and hides the others. Remembered for next time.
-function UI.ShowPage(index)
-    if not pages[index] then
-        index = 1
-    end
-    currentPage = index
-    ns.db.tab = index
-    PanelTemplates_SetTab(window, index)   -- draws that tab as the selected one
-    for i, page in ipairs(pages) do
-        page:SetShown(i == index)
-    end
-    ns.RefreshWindow()
-end
-
--- Makes a new page with a tab button under the window. The page covers the
--- whole window, so a page's file can place things with the same numbers as
--- the window (UI.RIGHT_X and so on). It doesn't catch the mouse itself,
--- so the player list underneath still works.
--- A page fills itself in with page:Refresh(), and may reset its own choices
+-- Makes the window's page. It covers the whole window, so its file can place
+-- things with the same numbers as the window (UI.RIGHT_X and so on). It
+-- doesn't catch the mouse itself, so the player list underneath still works.
+-- The page fills itself in with page:Refresh(), and may reset its own choices
 -- in page:OnSelectPlayer() when another player is clicked.
-function UI.CreatePage(label)
-    local index = #pages + 1
-
-    local page = CreateFrame("Frame", nil, window)
+function UI.CreatePage()
+    page = CreateFrame("Frame", nil, window)
     page:SetAllPoints()
-    page:Hide()
-    page.index = index   -- for UI.ShowPage(page.index)
-
-    -- Blizzard's tab functions find the tabs by name: <window name>Tab1, Tab2, ...
-    local tab = CreateFrame("Button", "IPforEVERWindowTab" .. index, window, "PanelTabButtonTemplate")
-    tab:SetID(index)
-    tab:SetText(label)
-    PanelTemplates_TabResize(tab, 0)   -- as wide as its text
-    if index == 1 then
-        tab:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 12, 2)
-    else
-        tab:SetPoint("TOPLEFT", tabs[index - 1], "TOPRIGHT", 3, 0)
-    end
-    tab:SetScript("OnClick", function(self)
-        if SOUNDKIT then
-            PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-        end
-        UI.ShowPage(self:GetID())
-    end)
-
-    pages[index], tabs[index] = page, tab
-    window.Tabs = tabs
-    PanelTemplates_SetNumTabs(window, #tabs)
     return page
 end
 
@@ -228,10 +187,8 @@ listEmpty:SetText(L["No players yet. Your guild members appear here once the gam
 -- Picks a player (nil: Everyone) and redraws.
 function UI.SelectPlayer(name)
     UI.selectedName = name
-    for _, page in ipairs(pages) do
-        if page.OnSelectPlayer then
-            page:OnSelectPlayer()
-        end
+    if page and page.OnSelectPlayer then
+        page:OnSelectPlayer()
     end
     ns.RefreshWindow()
 end
@@ -305,7 +262,7 @@ end
 -- Filling everything in
 ---------------------------------------------------------------------------
 
--- Redraws the window: the player list, the header, and the open page.
+-- Redraws the window: the player list, the header, and the page.
 -- Does nothing while the window is closed.
 function ns.RefreshWindow()
     if not window:IsShown() then
@@ -319,18 +276,15 @@ function ns.RefreshWindow()
     end
     RefreshPlayerList()
     RefreshHeader()
-    local page = pages[currentPage]
     if page and page.Refresh then
         page:Refresh()
     end
 end
 
--- Each time the window opens: ask for a fresh roster, use what we have now,
--- and show the tab you had open last. When the fresh roster arrives,
--- Main.lua redraws again.
+-- Each time the window opens: ask for a fresh roster, and show what we have
+-- now. When the fresh roster arrives, Main.lua redraws again.
 window:SetScript("OnShow", function()
     ns.RequestRoster()
     ns.ReadRoster()
-    ns.ReadOwnProfessions()
-    UI.ShowPage(ns.db.tab or 1)
+    ns.RefreshWindow()
 end)
