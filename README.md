@@ -55,9 +55,9 @@ We meet in the evening, from 20:00, so there's one row: the evenings.
 - Your evenings and dungeons are shared with the guild (see below). Everyone enters their own: on someone
   else's page you see theirs, as their own IPforEVER shared them, but you can't change them.
 
-![The window in German for Everyone (Alle), the next 7 days: how many are free each evening, gold strips on the two evenings with an appointment, the best evening with the dungeon most want, and the two appointments with their answer buttons](docs/times.webp)
+![The window for Everyone, the next 7 days: how many are free each evening, the best evening with the dungeon most want, and what is planned](docs/times.webp)
 
-![The window in German on a player's own page (Halsin Pierog): the next 7 days with one evening free for that date, one usually free, gold strips on the evenings with an appointment, and the dungeons the player wants to do, ticked](docs/times-player.webp)
+![The window on a player's own page (Halsin Pierog, level 16): the next 7 days with Thursday usually free, and the dungeons he wants to do, ticked; Deadmines is grey because his level doesn't fit it yet](docs/times-player.webp)
 
 ### Sharing with the guild
 
