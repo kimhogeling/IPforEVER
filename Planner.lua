@@ -37,6 +37,148 @@ function Planner.InGuild(player)
 end
 
 ---------------------------------------------------------------------------
+-- People: alts belong to their player
+-- Each character can name its main: player.main = "Halsin Pierog" (shared as
+-- "M", see Sharing.lua). The main and its alts are one person. Evenings
+-- belong to the person and are kept on the main; level, class, dungeons,
+-- appointments and answers stay with each character. Everyone counts once.
+-- Which characters belong together is by account (your own computer knows
+-- yours, see Group), never by name: two players can share a surname.
+---------------------------------------------------------------------------
+
+-- The name of the person a character belongs to: its main, or the character
+-- itself. Only a main in the guild that is its own main counts: no chains, so a
+-- made-up or broken record can't send a whole account somewhere else.
+function Planner.MainOf(players, name)
+    local player = players[name]
+    local main = player and player.main
+    if not main or main == name then
+        return name
+    end
+    local mainPlayer = players[main]
+    if mainPlayer and Planner.InGuild(mainPlayer) and (mainPlayer.main == nil or mainPlayer.main == main) then
+        return main
+    end
+    return name
+end
+
+-- True for a character that stands for its person: a main, or a character without one.
+function Planner.IsMain(players, name)
+    return Planner.MainOf(players, name) == name
+end
+
+-- The alts of a person in the guild, A to Z (not the main itself).
+function Planner.AltsOf(players, main)
+    local alts = {}
+    for name, player in pairs(players) do
+        if name ~= main and Planner.InGuild(player) and Planner.MainOf(players, name) == main then
+            table.insert(alts, name)
+        end
+    end
+    return SortNames(alts)
+end
+
+-- The player list: one row per person, A to Z, each followed by their alts:
+--   { { name = "Anna" }, { name = "Halsin" }, { name = "Sacredo", alt = true }, ... }
+function Planner.PeopleRows(players)
+    local rows = {}
+    for _, name in ipairs(Planner.SortedNames(players)) do
+        if Planner.IsMain(players, name) then
+            table.insert(rows, { name = name })
+            for _, alt in ipairs(Planner.AltsOf(players, name)) do
+                table.insert(rows, { name = alt, alt = true })
+            end
+        end
+    end
+    return rows
+end
+
+-- The people (mains) who come, from a set of characters who come: { Sacredo = true } -> { Halsin = true }.
+local function PeopleIn(players, characters)
+    local people = {}
+    for name in pairs(characters or {}) do
+        people[Planner.MainOf(players, name)] = true
+    end
+    return people
+end
+
+-- True when two lists of keys and values hold the same (nil counts as empty).
+local function Same(a, b)
+    a, b = a or {}, b or {}
+    for key, value in pairs(a) do
+        if b[key] ~= value then return false end
+    end
+    for key, value in pairs(b) do
+        if a[key] ~= value then return false end
+    end
+    return true
+end
+
+local function Copy(list)
+    if not list then return nil end
+    local copy = {}
+    for key, value in pairs(list) do copy[key] = value end
+    return copy
+end
+
+-- Makes "main" the main of your characters ("yours": { [name] = true }, see
+-- ns.YourCharacters) and moves their evenings to it: the usual week and the
+-- dates join up (free on a date wins over "not this time"), and the alts keep
+-- none. Characters not in the guild (or not in "players") are left alone. A
+-- player with only one character needs no main: nothing changes then.
+-- Returns what changed, to be shared, by name then kind (M main, T usual week, D dates):
+--   { { name = "Halsin", kind = "M" }, { name = "Halsin", kind = "T" }, ... }
+function Planner.Group(players, yours, main)
+    local mainPlayer = players[main]
+    if not (mainPlayer and Planner.InGuild(mainPlayer)) then
+        return {}
+    end
+    local names = {}
+    for name in pairs(yours) do
+        if players[name] and Planner.InGuild(players[name]) then
+            table.insert(names, name)
+        end
+    end
+    SortNames(names)
+    if #names == 1 and names[1] == main and players[main].main == nil then
+        return {}   -- one character, never grouped: it is its own person, nothing to say
+    end
+
+    local before = {}
+    for _, name in ipairs(names) do
+        local player = players[name]
+        before[name] = { main = player.main, slots = Copy(player.slots), days = Copy(player.days) }
+    end
+    mainPlayer.slots = mainPlayer.slots or {}
+    for _, name in ipairs(names) do
+        local player = players[name]
+        player.main = main
+        if name ~= main then
+            for key, free in pairs(player.slots or {}) do
+                if free then mainPlayer.slots[key] = true end
+            end
+            for key, free in pairs(player.days or {}) do
+                mainPlayer.days = mainPlayer.days or {}
+                if free or mainPlayer.days[key] == nil then
+                    mainPlayer.days[key] = free
+                end
+            end
+            player.slots = {}
+            if player.days then player.days = {} end
+        end
+    end
+
+    local changed = {}
+    for _, name in ipairs(names) do
+        local player, old = players[name], before[name]
+        if player.main ~= old.main then table.insert(changed, { name = name, kind = "M" }) end
+        if not Same(player.slots, old.slots) then table.insert(changed, { name = name, kind = "T" }) end
+        if not Same(player.days, old.days) then table.insert(changed, { name = name, kind = "D" }) end
+    end
+    return changed
+end
+
+---------------------------------------------------------------------------
 -- Old free times and dungeons
 -- Someone who stopped playing months ago still has their week saved, and
 -- everyone passes it on. So for Everyone, free times and dungeons count only
@@ -83,12 +225,13 @@ function Planner.ToggleSlot(player, day, blockID)
     return player.slots[key] == true
 end
 
--- The names of everyone in the guild who is free at that time, A to Z.
--- With "now" (the realm's clock), old free times don't count (see IsOld).
+-- Everyone in the guild who is free at that time, A to Z: each person once, by
+-- their main's name (see MainOf). With "now" (the realm's clock), old free
+-- times don't count (see IsOld).
 function Planner.FreePlayers(players, day, blockID, now)
     local names = {}
     for name, player in pairs(players) do
-        if Planner.InGuild(player) and Planner.IsFree(player, day, blockID)
+        if Planner.InGuild(player) and Planner.IsMain(players, name) and Planner.IsFree(player, day, blockID)
             and not Planner.IsOld(player.slotsTime, now) then
             table.insert(names, name)
         end
@@ -289,15 +432,16 @@ function Planner.KeepDays(player, days, now)
     return dropped
 end
 
--- The names of everyone in the guild who is free on that date at that time, A to Z.
--- Who comes to the appointments then counts as free, too: "planned" from
--- PlannedOn (optional).
+-- Everyone in the guild who is free on that date at that time, A to Z: each
+-- person once, by their main's name. Who comes to the appointments then counts
+-- as free, too, with any of their characters: "planned" from PlannedOn (optional).
 function Planner.FreeOn(players, day, blockID, now, planned)
     local then_ = planned and planned[day.key .. ":" .. blockID]
-    local coming = then_ and then_.coming or {}
+    local coming = PeopleIn(players, then_ and then_.coming)
     local names = {}
     for name, player in pairs(players) do
-        if Planner.InGuild(player) and (coming[name] or Planner.IsFreeOn(player, day, blockID, now)) then
+        if Planner.InGuild(player) and Planner.IsMain(players, name)
+            and (coming[name] or Planner.IsFreeOn(player, day, blockID, now)) then
             table.insert(names, name)
         end
     end
@@ -345,20 +489,28 @@ function Planner.ToggleNeed(player, dungeonID)
     return player.needs[dungeonID] == true
 end
 
--- Which dungeons the given players still need, the most-needed first:
+-- Which dungeons the given people want to do, the most-wanted first:
 --   { { dungeon = <a dungeon>, names = { "Anna", "Ben" } }, ... }
--- Only the players named in "names" count, and only while their level fits
--- the dungeon: someone who ticked Deadmines at 18 and is 40 now won't come.
+-- Only the people named in "names" (mains, see MainOf) count, each once: with
+-- any of their characters that ticked the dungeon and whose level fits it.
+-- Someone who ticked Deadmines at 18 and is 40 now won't come with that one.
 -- With "now" (the realm's clock), old dungeon lists don't count (see IsOld).
--- Dungeons nobody needs are left out.
+-- Dungeons nobody wants are left out.
 function Planner.RankDungeons(players, names, dungeons, now)
+    local function Wants(player, dungeon)
+        return Planner.Needs(player, dungeon.id) and Planner.LevelFits(player.level, dungeon)
+            and not Planner.IsOld(player.needsTime, now)
+    end
     local ranked = {}
     for _, dungeon in ipairs(dungeons) do
         local needers = {}
         for _, name in ipairs(names) do
             local player = players[name]
-            if player and Planner.Needs(player, dungeon.id) and Planner.LevelFits(player.level, dungeon)
-                and not Planner.IsOld(player.needsTime, now) then
+            local wants = player and Wants(player, dungeon)
+            for _, alt in ipairs(player and Planner.AltsOf(players, name) or {}) do
+                wants = wants or Wants(players[alt], dungeon)
+            end
+            if wants then
                 table.insert(needers, name)
             end
         end

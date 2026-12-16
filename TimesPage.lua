@@ -103,6 +103,22 @@ local function ShowsYours()
     return UI.selectedName ~= nil and ns.IsYours(UI.selectedName)
 end
 
+-- The person a character belongs to: its main (Planner.MainOf). Evenings
+-- belong to the person, so an alt's page shows and changes its main's.
+local function PersonOf(name)
+    return Planner.MainOf(ns.db.players, name)
+end
+
+-- True when someone in "coming" (Planner.PlannedOn) is one of that person's characters.
+local function PersonComes(coming, person)
+    for name in pairs(coming) do
+        if PersonOf(name) == person then
+            return true
+        end
+    end
+    return false
+end
+
 -- The start the form shows.
 local function FormStart()
     return Appointments.At(GetServerTime(), form.daysAhead, math.floor(form.minutes / 60), form.minutes % 60, date, time)
@@ -272,16 +288,18 @@ local function OnCellClick(cell)
         if not ShowsYours() then
             return   -- someone else's: only they can change it
         end
-        local player = ns.db.players[UI.selectedName]
+        -- The person's evenings: on an alt's page, its main's.
+        local person = PersonOf(UI.selectedName)
+        local player = ns.db.players[person]
         if showWeek then
             Planner.ToggleSlot(player, cell.day, cell.blockID)
-            ns.Entered(UI.selectedName, "T")   -- shared with the guild (Comm.lua)
+            ns.Entered(person, "T")   -- shared with the guild (Comm.lua)
         else
             -- That date only. First away with dates that are over: the message stays short.
             local days = NextDays()
             Planner.KeepDays(player, days, GetServerTime())
             Planner.ToggleDay(player, days[cell.day], cell.blockID)
-            ns.Entered(UI.selectedName, "D")
+            ns.Entered(person, "D")
         end
     elseif IsPicked(cell) then
         planning = false
@@ -384,10 +402,11 @@ stillRight:SetScript("OnClick", function()
     if not (name and ns.IsYours(name)) then
         return
     end
-    local player = ns.db.players[name]
+    local player, person = ns.db.players[name], PersonOf(name)
     -- Only what you entered: an empty list has nothing to keep counting.
-    if next(player.slots) ~= nil then
-        ns.Entered(name, "T")
+    -- The evenings are the person's (on an alt's page: its main's).
+    if next(ns.db.players[person].slots) ~= nil then
+        ns.Entered(person, "T")
     end
     if next(player.needs) ~= nil then
         ns.Entered(name, "N")
@@ -819,9 +838,10 @@ local function RefreshGrid()
         -- The gold strip: on Everyone, any appointment then; on a player's
         -- page, one they plan or come to.
         local there = PlannedIn(cell, planned)
-        cell.planned:SetShown(there ~= nil and (UI.selectedName == nil or there.coming[UI.selectedName] == true))
-        if UI.selectedName then
-            local player = ns.db.players[UI.selectedName]
+        local person = UI.selectedName and PersonOf(UI.selectedName)
+        cell.planned:SetShown(there ~= nil and (person == nil or PersonComes(there.coming, person)))
+        if person then
+            local player = ns.db.players[person]   -- the person's evenings: on an alt's page, its main's
             if not showWeek then
                 ShowDayCell(cell, player, days[cell.day], now)
             elseif Planner.IsFree(player, cell.day, cell.blockID) then
@@ -844,18 +864,24 @@ end
 
 -- What the line under the days says for one player: how to fill in yours,
 -- or where someone else's came from.
+-- True when your evenings (kept on your main) or this character's dungeons got old.
+local function NeedsReview(name, now)
+    return Planner.NeedsReview(ns.db.players[name], now) or Planner.NeedsReview(ns.db.players[PersonOf(name)], now)
+end
+
 local function PlayerInfoText(name)
     local player = ns.db.players[name]
+    local person = ns.db.players[PersonOf(name)]
     local now = GetServerTime()
     if ns.IsYours(name) then
-        if Planner.NeedsReview(player, now) then
+        if NeedsReview(name, now) then
             return L["Your evenings and dungeons are over 30 days old and don't count for Everyone. Still right?"]
         elseif not showWeek then
             return L["Click an evening to say you're free (or not) on that date only. 'usually': from your usual week."]
         end
         return L["Click the evenings you can usually play. Guild members with IPforEVER see them."]
     end
-    local shared = math.max(player.slotsTime or 0, player.daysTime or 0, player.needsTime or 0)
+    local shared = math.max(person.slotsTime or 0, person.daysTime or 0, player.needsTime or 0)
     if shared > 0 then
         -- Shared by their own addon: how long ago they last changed it.
         local age = Sharing.AgeText(now - shared, L)
@@ -872,7 +898,7 @@ end
 local function RefreshInfo()
     local now = GetServerTime()
     -- The "Still right" button, only on your own page when your entries got old.
-    local review = ShowsYours() and Planner.NeedsReview(ns.db.players[UI.selectedName], now)
+    local review = ShowsYours() and NeedsReview(UI.selectedName, now)
     stillRight:SetShown(review)
     info:SetWidth(review and RIGHT_W - STILL_RIGHT_W - 8 or RIGHT_W)
     if UI.selectedName then

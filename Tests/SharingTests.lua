@@ -160,7 +160,32 @@ local function DefineTests(Sharing, test, expect)
     end)
 
     test("The kinds are shared in this order, the new ones last", function()
-        expect(Sharing.KIND_ORDER, { "T", "N", "A", "S", "D" })
+        expect(Sharing.KIND_ORDER, { "T", "N", "A", "S", "D", "M" })
+    end)
+
+    ---------------------------------------------------------------------------
+    -- A character's main (M): alts belong to their player
+    ---------------------------------------------------------------------------
+
+    test("Encode M writes a character's main", function()
+        local player = { main = "Halsin Pierog", mainTime = 1796000000 }
+        expect(Sharing.Encode("M", "Sacredo Pierog", player), "M\tSacredo Pierog\t1796000000\tHalsin Pierog")
+    end)
+
+    test("Shared mains read back the same; broken ones are turned away", function()
+        expect(Sharing.Decode("M\tSacredo Pierog\t100\tHalsin Pierog"),
+            { kind = "M", owner = "Sacredo Pierog", time = 100, data = "Halsin Pierog" })
+        expect(Sharing.Decode("M\tSacredo\t100\t"), nil)                       -- no main
+        expect(Sharing.Decode("M\tSacredo\t100\t" .. string.rep("x", 49)), nil) -- longer than any name
+    end)
+
+    test("Apply takes in a main like the other kinds, and corrects a wrong one about you", function()
+        local players = { Sacredo = { slots = {}, needs = {} }, Me = { slots = {}, needs = {}, main = "Me", mainTime = 100 } }
+        expect(Sharing.Apply(players, { kind = "M", owner = "Sacredo", time = 100, data = "Halsin" }, "Me", NOW), "stored")
+        expect(players.Sacredo.main, "Halsin")
+        expect(players.Sacredo.mainTime, 100)
+        expect(Sharing.Apply(players, { kind = "M", owner = "Me", time = 200, data = "Someone" }, "Me", NOW), "corrected")
+        expect(players.Me.main, "Me")
     end)
 
     ---------------------------------------------------------------------------

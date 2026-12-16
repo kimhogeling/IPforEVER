@@ -28,6 +28,12 @@ We meet in the evening, from 20:00, so there's one row: the evenings.
 - Below your evenings: **what you want to do**. Tick the dungeons, from those at your level or within 2 levels.
   Someone else's page shows what they ticked. A player counts for a dungeon only while their level fits it: on
   their page, a dungeon they're too high for shows in grey.
+- **Your alts belong to you.** Your characters are one person: the list shows your main, with your alts
+  indented under it, and **Everyone** counts you once. Evenings belong to the person: click them on any of
+  your characters' pages, and they count for all of them. Dungeons stay with each character, so you count
+  for a dungeon if any of your characters wants it and fits its level. Your main is the first character you
+  play with this version; on another character's page, **Make main** changes it. The addon knows only the
+  characters you've played at least once with IPforEVER.
 - Pick **Everyone** to see how many players are free each evening. Hover one to see who. The line below
   suggests the best evening, and which dungeon most of the players free then want.
 - In the next 7 days, an evening with an appointment has a **gold strip** at the bottom; hover it to see
@@ -73,7 +79,8 @@ enter for themselves, and their appointments and answers. It goes over the guild
 - **Your own data stays yours.** Nobody else's addon can change your free evenings, dungeons, appointments
   or answers.
 - **Your other characters too.** Once you've played a character with IPforEVER, what you enter for it while
-  playing another one is shared as well.
+  playing another one is shared as well, and the guild learns which characters belong together (by account,
+  never by name: two players can share a surname).
 - **New computer?** Your free evenings, dungeons, appointments and answers come back
   from the guild the first time you log in.
 
@@ -129,7 +136,7 @@ The addon is written test-first. Game-independent logic lives in plain Lua files
 | --- | --- |
 | `IPforEVER.toc` | The addon's name, saved variables, and the files to load, in order |
 | `Locale.lua` | The German texts, by their English text (no game functions) |
-| `Planner.lua` | Availability and dungeon logic (no game functions) |
+| `Planner.lua` | Availability and dungeon logic, and alts as one person (no game functions) |
 | `Sharing.lua` | The messages addons send each other, which data wins, the outbox (no game functions) |
 | `Appointments.lua` | Appointments and answers: planning, signing up, what's coming up, reminders, dates (no game functions) |
 | `Data.lua` | Saved data, guild roster, Group Finder dungeons, your characters |
@@ -255,16 +262,29 @@ IPforEVERDB.players["Halsin Pierog"] = {
     daysTime = 1796000000,
     needs = { [799] = true },                  -- wants to do the Deadmines (Group Finder ID; "needs" from older versions)
     needsTime = 1796000000,                    -- when Halsin ticked them himself (nil: not shared)
+    main = "Halsin Pierog",                    -- his main (his alts name it too); nil: one character, no alts
+    mainTime = 1796000000,
 }
 ```
 
-`slotsTime`, `daysTime` and `needsTime` (and the appointments' times, see `Appointments.lua`) are the realm's
+`slotsTime`, `daysTime`, `needsTime` and `mainTime` (and the appointments' times, see `Appointments.lua`) are the realm's
 clock (`GetServerTime()`, seconds), which is the same for everyone. They decide which data is newest. Each
 kind has its own time, so changing your free times doesn't make your dungeons "new".
 
 `IPforEVERDB.yourCharacters` lists your characters (by roster name) that you've played since version 0.5.
 The saved file is the same for all characters of your account, so this is how the addon knows your alts
-(`ns.IsYours`).
+(`ns.IsYours`). `IPforEVERDB.main` is your main.
+
+### How alts become one person
+
+At login (`ns.GroupYourCharacters`, `Comm.lua`), your characters in the guild all get your main
+(`Planner.Group`): each one's `main` is set and shared (`M`). Their evenings move to the main: the usual
+weeks and dates join up (free on a date wins over "not this time"), and the alts keep none. **Make main** on
+another character's page does the same with that character.
+
+Everywhere the addon counts, it counts people: `Planner.MainOf` gives a character's person, and only a main
+in the guild that is its own main counts (no chains), so a broken record can't move an account somewhere
+else. A player with only one character shares no `M`: it says nothing.
 
 ### How the addon knows who you are
 
@@ -324,6 +344,7 @@ A message is one line of text, at most 255 characters, with fields separated by 
 | `A` | `A\tname\ttime\tstart:dID;start:tTitle;...` | `A\tAnna Smith\t1796000000\t1796050800:d799;1796137200:tGuild outing` | A player's appointments: when each starts (the realm's clock), and a dungeon (Group Finder ID) or a title; soonest first. Empty: none. |
 | `S` | `S\tname\ttime\tplanner:start:answer;...` | `S\tBen Jones\t1796000000\tAnna Smith:1796050800:T` | A player's answers: whose appointment, when it starts, and `T`, `H`, `D`, `M` or `N`. By planner A to Z, then by start. Empty: none. |
 | `D` | `D\tname\ttime\tblock=MMDD±,...;...` | `D\tHalsin Pierog\t1796000000\tevening=1204-,1205+` | A player's exceptions for dates of the next 7 days: for each time block (A to Z), the dates by month and day, `+` free, `-` not this time. Here: not on the evening of 4 December (though usually free then), but on 5 December. Without the year: a `D` older than 8 days counts for nothing. Empty: none. |
+| `M` | `M\tname\ttime\tmain` | `M\tSacredo Pierog\t1796000000\tHalsin Pierog` | A character's main: its evenings count for the main, and everyone counts it once with the main. At most 48 characters. |
 | `R` | `R\tid` | `R\t482913` | "I just came online: tell me what you know." The `id` is random for each login, so the addon can ignore its own request when it comes back. |
 
 Versions before 0.9 also sent `P` (professions), `W` (what a player needs) and `B` (promises to bring it).
@@ -343,7 +364,7 @@ Unknown time blocks and dungeons are kept but not shown.
 
 ### Which data wins
 
-When a `T`, `N`, `A`, `S` or `D` message arrives, `Sharing.Apply` decides. Each kind is decided on its own, by its own
+When a `T`, `N`, `A`, `S`, `D` or `M` message arrives, `Sharing.Apply` decides. Each kind is decided on its own, by its own
 time:
 
 1. **Dated more than 5 minutes ahead of the realm's clock:** turned away ("future"). Everyone's game uses
@@ -370,12 +391,13 @@ Logging in includes `/reload`, since the addon starts fresh then.
 
 | When | What | How long it waits |
 | --- | --- | --- |
-| After logging in, once the guild roster shows who you are | your own `T`, `N`, `A`, `S` and `D` (those that have a time) | 5 s |
+| After logging in, once the guild roster shows who you are | your own `T`, `N`, `A`, `S`, `D` and `M` (those that have a time) | 5 s |
 | After logging in, once the guild roster shows who you are | `R` | 6 s |
 | You changed free times or dungeons of yours (or of another of your characters) | that `T`, `D` or `N` | 30 s, so a few clicks become one message |
+| Your characters were grouped at login, or you picked another main | each changed `M`, `T` and `D` | 30 s |
 | You planned or cancelled an appointment, or answered one | that `A` or `S` | 30 s |
 | An appointment list arrived (or you logged in), and one you answered is cancelled or over | your `S`, without that answer (and your `A`, without your appointments that are over) | 30 s |
-| Someone else's `R` arrived | every record we can pass on: the `T`, `N`, `A`, `S` and `D` of every player still in the guild, where they came from the player themselves (`Sharing.AllShared`) | 2–8 s, at random |
+| Someone else's `R` arrived | every record we can pass on: the `T`, `N`, `A`, `S`, `D` and `M` of every player still in the guild, where they came from the player themselves (`Sharing.AllShared`) | 2–8 s, at random |
 | A record older than ours arrived | our newer one | 2–8 s, at random |
 | A wrong record about you arrived | your own, with a newer time | 2–8 s, at random |
 
@@ -433,7 +455,7 @@ until then, for example while you're offline.
 | --- | --- |
 | `Sharing.lua` | The rules, without game functions:<br>• the kinds of records: `KINDS`<br>• the messages: `Encode`, `EncodeRequest`, `Decode`<br>• which data wins: `Apply`, `AllShared`<br>• free times and dungeons entered in the window: `Entered`, `ClaimOldEntries`, `DropHandEntries`<br>• removing what versions before 0.9 kept: `DropRemovedKinds`<br>• the outbox: `NewOutbox`, `Queue`, `Heard`, `Next`, `PutBack`<br>• `AgeText`<br>Tested in `Tests/SharingTests.lua`. |
 | `Appointments.lua` | The appointments' rules, without game functions: `Plan`, `Cancel`, `DropOver`, `Answer`, `PruneClosed`, `Upcoming`, `NewForYou`, `Due`, and dates (`At`, `NextStart`). Tested in `Tests/AppointmentsTests.lua`. |
-| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others) and `ShareYours`<br>• `Entered`, for what you change in the window<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `AppointmentsChanged` when an appointment list arrives |
+| `Comm.lua` | Talks to the game:<br>• registers the prefix<br>• `StartSharing` (once per login; also removes old hand entries for others, and groups your characters: `GroupYourCharacters`) and `ShareYours`<br>• `SetMain`, for the **Make main** button<br>• `Entered`, for what you change in the window<br>• sends one waiting message every 2 s<br>• handles `CHAT_MSG_ADDON`, and calls `AppointmentsChanged` when an appointment list arrives |
 | `Data.lua` | `OwnPlayerKey`, `IsYours` (your characters); at login, removes what versions before 0.9 kept |
 | `TimesPage.lua` | Calls `ns.Entered` when you click an evening or tick a dungeon of yours (others' can't be clicked), and for appointments you plan and answer; shows when a player's data was shared; `TidyTimes` drops your free times in time blocks that are gone |
 | `AppointmentsChat.lua` | `AppointmentsChanged` drops what's over or cancelled and tells you in chat about new and today's appointments; a timer reminds you 15 minutes before |

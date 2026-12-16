@@ -99,7 +99,7 @@ those not in the guild right now (`inGuild == false`).
 
 - Colleagues already have data: keep the format compatible, or migrate it in `ns.InitData`.
 - Renaming the addon folder or the saved variable only works with the game fully closed.
-- `slotsTime`, `needsTime`, `appointmentsTime`, `signupsTime` and `daysTime` set means "from the player
+- `slotsTime`, `needsTime`, `appointmentsTime`, `signupsTime`, `daysTime` and `mainTime` set means "from the player
   themselves, shareable"; nil means not shared.
 - **Each player enters only their own data** (since 0.7): the window changes nothing of anyone but your own
   characters (`ns.IsYours`). Everyone else's comes from their own IPforEVER. Keep it that way. Hand entries
@@ -107,14 +107,19 @@ those not in the guild right now (`inGuild == false`).
 - Professions, wishes, promises and crafts of versions before 0.9 are removed at login
   (`Sharing.DropRemovedKinds`).
 - `yourCharacters`: your account's characters, played since 0.5 (`ns.IsYours`). What you enter for them
-  is yours to share.
+  is yours to share. `main`: your account's main.
+- **People, not characters** (since 0.9): a character's `main` makes it an alt of that person. Evenings
+  (`slots`, `days`) belong to the person and live on the main; level, dungeons, appointments and answers stay
+  with the character. Anything that counts players counts people: go through `Planner.MainOf` /
+  `Planner.IsMain`, and test it with an alt.
 
 ## Sharing
 
 See "How data sharing works" in the README, and keep it up to date when you change sharing.
 
-- Five kinds of records (`T` free times in the usual week, `N` dungeons a player wants to do, `A`
-  appointments, `S` answers to appointments, `D` free or not on a date of the next 7 days) and the request `R`.
+- Six kinds of records (`T` free times in the usual week, `N` dungeons a player wants to do, `A`
+  appointments, `S` answers to appointments, `D` free or not on a date of the next 7 days, `M` a character's
+  main) and the request `R`.
   Never change what a letter means: older versions would misread it. Add a new letter instead, with a line
   in `Sharing.lua`'s `KINDS`; the rules below then apply to it too. `P`, `W` and `B` (professions, wishes,
   promises before 0.9) are retired: never reuse them.

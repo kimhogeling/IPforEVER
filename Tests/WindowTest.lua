@@ -88,6 +88,7 @@ local function RunWindowTest(locale)
         { name = "Anna",        first = "Anna", level = 42, class = "DRUID",  guid = "Player-93-A" },
         { name = "Ben",         first = "Ben", level = 60, class = "WARRIOR", guid = "Player-93-B" },
         { name = "Carl",        first = "Carl", level = 25, class = "PRIEST", guid = "Player-93-C" },
+        { name = "Mira Surname", first = "Mira", level = 20, class = "PRIEST", guid = "Player-93-M" },   -- your alt
     }
     local game = FakeGame.New({
         folder = folder,
@@ -454,6 +455,31 @@ local function RunWindowTest(locale)
     Check("... and your week still has Thursday evening", mine.slots["4:evening"], true)
     game.Click(EveryoneRow())
     Check("Everyone counts your Thursday evening again", FakeGame.Plain(Cell(4, "evening").text._text), "1")
+
+    -- Your alt: you played Mira on this computer before. At the next login
+    -- your characters become one person (Comm.lua, ns.GroupYourCharacters).
+    ns.db.yourCharacters["Mira Surname"] = true
+    ns.GroupYourCharacters()
+    game.Click(EveryoneRow())
+    Check("Your alt is right under you in the list, indented", #game.Visible("    Mira Surname"), 1)
+    Check("... and belongs to you: Everyone counts you once on Thursday",
+        FakeGame.Plain(Cell(4, "evening").text._text), "1")
+    local function MainButton()
+        return game.Find(function(o) return o._kind == "Button" and o._text == L["Make main"] end)
+    end
+    Check("Your own main's page has no button to make it your main", MainButton():IsVisible(), false)
+    game.Click(game.PlayerRow("Mira Surname"))
+    Check("Mira's page has the button", MainButton():IsVisible(), true)
+    Look("Your alt's page")
+    game.Hover(MainButton())
+    Look("Tooltip of the main button", game.tooltip)
+    game.Click(MainButton())
+    Check("Mira is your main now, and has your evenings",
+        tostring(ns.db.main) .. " " .. tostring(ns.db.players["Mira Surname"].slots["4:evening"]), "Mira Surname true")
+    Check("... and Kim is her alt, without evenings of his own",
+        ns.Planner.MainOf(ns.db.players, "Kim Surname") .. " " .. tostring(next(mine.slots)), "Mira Surname nil")
+    Check("... so the list shows Kim under Mira, and her page no button", 
+        #game.Visible("    Kim Surname") .. " " .. tostring(MainButton():IsVisible()), "1 false")
 
     local tooltip = {}
     game.minimapButton.OnTooltipShow({ AddLine = function(_, text) table.insert(tooltip, text) end })

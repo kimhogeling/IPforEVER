@@ -21,6 +21,8 @@ local function DefineTests(Planner, test, expect)
             slots = fields.slots or {},
             needs = fields.needs or {},
             days = fields.days,
+            main = fields.main,
+            inGuild = fields.inGuild,
         }
     end
 
@@ -443,6 +445,130 @@ local function DefineTests(Planner, test, expect)
     test("SortedNames sorts players by name, ignoring upper and lower case", function()
         local players = { Zed = NewPlayer(), anna = NewPlayer(), Ben = NewPlayer() }
         expect(Planner.SortedNames(players), { "anna", "Ben", "Zed" })
+    end)
+
+    ---------------------------------------------------------------------------
+    -- People: alts belong to their player
+    -- A character can name its main (player.main, shared as "M"). Evenings
+    -- belong to the main; everyone counts once.
+    ---------------------------------------------------------------------------
+
+    local EVENING = { key = "1204", weekday = 4 }   -- a date from NextDays: Thursday 4 December
+
+    test("MainOf: a character's main, or the character itself", function()
+        local players = {
+            Halsin  = NewPlayer({ main = "Halsin" }),
+            Sacredo = NewPlayer({ main = "Halsin" }),
+            Martuk  = NewPlayer(),                            -- no main: a person of their own
+            Lost    = NewPlayer({ main = "Nobody" }),         -- a main we don't know
+            Gone    = NewPlayer({ main = "Left" }),
+            Left    = NewPlayer({ inGuild = false }),         -- the main left the guild
+            Chain   = NewPlayer({ main = "Sacredo" }),        -- Sacredo is an alt himself: no chains
+        }
+        expect(Planner.MainOf(players, "Halsin"), "Halsin")
+        expect(Planner.MainOf(players, "Sacredo"), "Halsin")
+        expect(Planner.MainOf(players, "Martuk"), "Martuk")
+        expect(Planner.MainOf(players, "Lost"), "Lost")
+        expect(Planner.MainOf(players, "Gone"), "Gone")
+        expect(Planner.MainOf(players, "Chain"), "Chain")
+        expect(Planner.IsMain(players, "Halsin"), true)
+        expect(Planner.IsMain(players, "Sacredo"), false)
+    end)
+
+    test("PeopleRows: one row per person A to Z, their alts right under them", function()
+        local players = {
+            Halsin   = NewPlayer({ main = "Halsin" }),
+            Sacredo  = NewPlayer({ main = "Halsin" }),
+            Demonade = NewPlayer({ main = "Halsin" }),
+            anna     = NewPlayer(),
+            Zed      = NewPlayer(),
+            Old      = NewPlayer({ main = "Halsin", inGuild = false }),   -- left the guild: not shown
+        }
+        expect(Planner.PeopleRows(players), {
+            { name = "anna" },
+            { name = "Halsin" }, { name = "Demonade", alt = true }, { name = "Sacredo", alt = true },
+            { name = "Zed" },
+        })
+        expect(Planner.AltsOf(players, "Halsin"), { "Demonade", "Sacredo" })
+    end)
+
+    test("FreeOn and FreePlayers count each person once, by their main's evenings", function()
+        local players = {
+            Halsin  = NewPlayer({ main = "Halsin", slots = { ["4:evening"] = true } }),
+            Sacredo = NewPlayer({ main = "Halsin", slots = { ["4:evening"] = true, ["5:evening"] = true } }),
+            Anna    = NewPlayer({ slots = { ["4:evening"] = true } }),
+        }
+        expect(Planner.FreeOn(players, EVENING, "evening"), { "Anna", "Halsin" })
+        expect(Planner.FreePlayers(players, 4, "evening"), { "Anna", "Halsin" })
+        expect(Planner.FreePlayers(players, 5, "evening"), {})   -- an alt's own old evenings don't count
+    end)
+
+    test("FreeOn: an alt coming to an appointment makes their person free", function()
+        local players = {
+            Halsin  = NewPlayer({ main = "Halsin" }),
+            Sacredo = NewPlayer({ main = "Halsin" }),
+        }
+        local planned = { ["1204:evening"] = { appointments = {}, coming = { Sacredo = true, Halsin = true } } }
+        expect(Planner.FreeOn(players, EVENING, "evening", nil, planned), { "Halsin" })
+    end)
+
+    test("RankDungeons: a person counts once, with whichever character fits", function()
+        local players = {
+            Halsin  = NewPlayer({ main = "Halsin", level = 40, needs = { [799] = true } }),          -- too high
+            Sacredo = NewPlayer({ main = "Halsin", level = 20, needs = { [799] = true, [796] = true } }),
+            Demo    = NewPlayer({ main = "Halsin", level = 18, needs = { [796] = true } }),
+            Anna    = NewPlayer({ level = 20, needs = { [796] = true } }),
+        }
+        local ranked = Planner.RankDungeons(players, { "Anna", "Halsin" }, { DEADMINES, WAILING })
+        expect(#ranked, 2)
+        expect(ranked[1].dungeon.id, 796)
+        expect(ranked[1].names, { "Anna", "Halsin" })   -- Halsin once, for Sacredo and Demo
+        expect(ranked[2].names, { "Halsin" })           -- with Sacredo: Halsin himself is too high
+    end)
+
+    test("Group: your characters get your main, and their evenings move to it", function()
+        local players = {
+            Halsin  = NewPlayer({ slots = { ["4:evening"] = true }, days = { ["1204:evening"] = false } }),
+            Sacredo = NewPlayer({ slots = { ["5:evening"] = true }, days = { ["1204:evening"] = true, ["1205:evening"] = false } }),
+            Demo    = NewPlayer({ main = "Halsin" }),        -- grouped before: nothing changes
+            Away    = NewPlayer({ inGuild = false, slots = { ["1:evening"] = true } }),   -- in another guild
+        }
+        local changed = Planner.Group(players, { Halsin = true, Sacredo = true, Demo = true, Away = true, Ghost = true }, "Halsin")
+        expect(changed, {
+            { name = "Halsin", kind = "M" }, { name = "Halsin", kind = "T" }, { name = "Halsin", kind = "D" },
+            { name = "Sacredo", kind = "M" }, { name = "Sacredo", kind = "T" }, { name = "Sacredo", kind = "D" },
+        })
+        expect(players.Halsin.main, "Halsin")
+        expect(players.Sacredo.main, "Halsin")
+        expect(players.Halsin.slots, { ["4:evening"] = true, ["5:evening"] = true })
+        expect(players.Halsin.days, { ["1204:evening"] = true, ["1205:evening"] = false })   -- free wins
+        expect(players.Sacredo.slots, {})
+        expect(players.Sacredo.days, {})
+        expect(players.Away.main, nil)                       -- left alone
+        expect(players.Away.slots, { ["1:evening"] = true })
+        expect(Planner.Group(players, { Halsin = true, Sacredo = true }, "Halsin"), {})   -- nothing left to do
+    end)
+
+    test("Group: a player with only one character needs no main (nothing to share)", function()
+        local players = { Solo = NewPlayer({ slots = { ["4:evening"] = true } }), Away = NewPlayer({ inGuild = false }) }
+        expect(Planner.Group(players, { Solo = true, Away = true }, "Solo"), {})
+        expect(players.Solo.main, nil)
+        expect(Planner.MainOf(players, "Solo"), "Solo")
+    end)
+
+    test("Group: a new main takes over the evenings of the old one", function()
+        local players = {
+            Halsin  = NewPlayer({ main = "Halsin", slots = { ["4:evening"] = true } }),
+            Sacredo = NewPlayer({ main = "Halsin" }),
+        }
+        local changed = Planner.Group(players, { Halsin = true, Sacredo = true }, "Sacredo")
+        expect(changed, {
+            { name = "Halsin", kind = "M" }, { name = "Halsin", kind = "T" },
+            { name = "Sacredo", kind = "M" }, { name = "Sacredo", kind = "T" },
+        })
+        expect(players.Sacredo.slots, { ["4:evening"] = true })
+        expect(players.Halsin.slots, {})
+        expect(Planner.MainOf(players, "Halsin"), "Sacredo")
     end)
 
     ---------------------------------------------------------------------------

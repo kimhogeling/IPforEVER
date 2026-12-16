@@ -5,12 +5,13 @@
 -- outside the game too (see Tests/SharingTests.lua). Comm.lua does the
 -- actual sending and receiving in the game.
 --
--- Five kinds of records are shared, each with a time of its own:
+-- Six kinds of records are shared, each with a time of its own:
 --   T  the evenings a player can usually play                (slots, slotsTime)
 --   N  the dungeons a player wants to do                      (needs, needsTime)
 --   A  the appointments a player planned (see Appointments.lua) (appointments, appointmentsTime)
 --   S  a player's answers to appointments: tank, healer, ...   (signups, signupsTime)
 --   D  free (or not) on a date of the next 7 days (see Planner.lua) (days, daysTime)
+--   M  a character's main: alts belong to their player (see Planner.MainOf) (main, mainTime)
 --
 -- How it works:
 --   * Free times, dungeons, appointments and answers are shared when you
@@ -39,6 +40,8 @@
 --   D <name> <time> <block>=<MMDD><+|->,...;...   free (+) or not this time (-) on a date, by time
 --                                            block A to Z, then by month and day: free on 5 December
 --                                            evening, not on the 4th: "D	Halsin Pierog	1796000000	evening=1204-,1205+"
+--   M <name> <time> <main>                   a character's main, whose evenings count for it:
+--                                            "M	Sacredo Pierog	1796000000	Halsin Pierog"
 --   R <id>                                   "I just came online: what do you know?"
 --                                            (the id is random, so we can ignore our own)
 --
@@ -84,6 +87,14 @@ local function WholeNumber(text)
 end
 
 -- Splits "a,b,c" at sep into { "a", "b", "c" }. "" gives {}.
+-- True when a saved record holds something: a list with entries, or a text (a main).
+local function HasData(value)
+    if type(value) == "table" then
+        return next(value) ~= nil
+    end
+    return value ~= nil
+end
+
 local function Split(text, sep)
     local parts = {}
     if text == "" then
@@ -311,6 +322,18 @@ local function ReadDays(text)
     return days
 end
 
+-- "Halsin Pierog" -> "Halsin Pierog": a character's main, by its name in the roster.
+local MAX_NAME = 48   -- longer than any character name and realm together
+local function MainText(main)
+    return main or ""
+end
+local function ReadMain(text)
+    if text == "" or #text > MAX_NAME then
+        return nil
+    end
+    return text
+end
+
 -- Where each kind lives in a saved player, and how it's written.
 local KINDS = {
     T = { data = "slots",       time = "slotsTime",       Text = SlotsText,       Read = ReadSlots },
@@ -318,10 +341,11 @@ local KINDS = {
     A = { data = "appointments", time = "appointmentsTime", Text = AppointmentsText, Read = ReadAppointments },
     S = { data = "signups",     time = "signupsTime",     Text = SignupsText,     Read = ReadSignups },
     D = { data = "days",        time = "daysTime",        Text = DaysText,        Read = ReadDays },
+    M = { data = "main",        time = "mainTime",        Text = MainText,        Read = ReadMain },
 }
-local KIND_ORDER = { "T", "N", "A", "S", "D" }
+local KIND_ORDER = { "T", "N", "A", "S", "D", "M" }
 
--- Every kind of record, in the order they're sent: { "T", "N", "A", "S", "D" }.
+-- Every kind of record, in the order they're sent: { "T", "N", "A", "S", "D", "M" }.
 Sharing.KIND_ORDER = KIND_ORDER
 
 ---------------------------------------------------------------------------
@@ -474,7 +498,7 @@ function Sharing.ClaimOldEntries(player, now)
     local changed = false
     for _, kind in ipairs(KIND_ORDER) do
         local info = KINDS[kind]
-        if not player[info.time] and next(player[info.data] or {}) ~= nil then
+        if not player[info.time] and HasData(player[info.data]) then
             player[info.time] = now
             changed = true
         end
@@ -494,8 +518,8 @@ function Sharing.DropHandEntries(players, yours)
         if not yours[name] then
             for _, kind in ipairs(KIND_ORDER) do
                 local info = KINDS[kind]
-                if not player[info.time] and next(player[info.data] or {}) ~= nil then
-                    player[info.data] = {}
+                if not player[info.time] and HasData(player[info.data]) then
+                    player[info.data] = type(player[info.data]) == "table" and {} or nil
                     dropped = dropped + 1
                 end
             end

@@ -212,8 +212,9 @@ local function GetPlayerRow(index)
     return playerRows[index]
 end
 
+-- One row per person, A to Z, with their alts indented under them (Planner.PeopleRows).
 local function RefreshPlayerList()
-    local names = Planner.SortedNames(ns.db.players)
+    local people = Planner.PeopleRows(ns.db.players)
 
     local everyone = GetPlayerRow(1)
     everyone.playerName = nil
@@ -221,20 +222,22 @@ local function RefreshPlayerList()
     everyone.selected:SetShown(UI.selectedName == nil)
     everyone:Show()
 
-    for i, name in ipairs(names) do
+    for i, person in ipairs(people) do
         local row = GetPlayerRow(i + 1)
+        local name = person.name
         local player = ns.db.players[name]
         row.playerName = name
-        row.text:SetText(UI.PlayerText(name) .. "  |cff999999" .. (player.level or "") .. "|r")
+        row.text:SetText((person.alt and "    " or "") .. UI.PlayerText(name)
+            .. "  |cff999999" .. (player.level or "") .. "|r")
         row.selected:SetShown(UI.selectedName == name)
         row:Show()
     end
-    for i = #names + 2, #playerRows do
+    for i = #people + 2, #playerRows do
         playerRows[i]:Hide()
     end
 
-    listEmpty:SetShown(#names == 0)
-    UI.SetContentHeight(listScroll, listContent, (#names + 1) * ROW_H)
+    listEmpty:SetShown(#people == 0)
+    UI.SetContentHeight(listScroll, listContent, (#people + 1) * ROW_H)
 end
 
 ---------------------------------------------------------------------------
@@ -247,7 +250,31 @@ header:SetWidth(UI.RIGHT_W)
 header:SetJustifyH("LEFT")
 header:SetWordWrap(false)
 
+-- On the page of one of your other characters: make it your main
+-- (ns.SetMain, Comm.lua). Left of the page's own button in the top right.
+local MAIN_W, BUTTON_W = 130, 120
+local mainButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+mainButton:SetSize(MAIN_W, 22)
+mainButton:SetPoint("TOPRIGHT", window, "TOPLEFT", UI.RIGHT_X + UI.RIGHT_W - BUTTON_W - 6, -28)
+mainButton:SetText(L["Make main"])
+mainButton:Hide()
+mainButton:SetScript("OnClick", function()
+    ns.SetMain(UI.selectedName)
+end)
+mainButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Make main"])
+    GameTooltip:AddLine(L["Your characters are one person: the guild sees you once, by your main's name. Your evenings count for all of them."], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+mainButton:SetScript("OnLeave", UI.HideTooltip)
+
 local function RefreshHeader()
+    -- The button only on your characters that aren't your main.
+    local name = UI.selectedName
+    local canMakeMain = name ~= nil and ns.IsYours(name) and not Planner.IsMain(ns.db.players, name)
+    mainButton:SetShown(canMakeMain)
+    header:SetWidth(UI.RIGHT_W - BUTTON_W - 8 - (canMakeMain and MAIN_W + 6 or 0))
     if UI.selectedName then
         local player = ns.db.players[UI.selectedName]
         header:SetText(UI.PlayerText(UI.selectedName) .. "  |cffffffff"

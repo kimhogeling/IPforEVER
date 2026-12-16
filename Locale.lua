@@ -63,6 +63,9 @@ Locale.TRANSLATIONS.deDE = {
     ["The Group Finder hasn't listed any dungeons yet. Close this window and open it again in a moment."] =
         "Die Gruppensuche hat noch keine Dungeons geliefert. Schließe dieses Fenster und öffne es gleich noch einmal.",
 
+    ["Make main"] = "Zum Hauptcharakter",
+    ["Your characters are one person: the guild sees you once, by your main's name. Your evenings count for all of them."] =
+        "Deine Charaktere sind eine Person: Die Gilde sieht dich einmal, unter dem Namen deines Hauptcharakters. Deine Abende gelten für alle.",
     ["Nobody yet"] = "Noch niemand",
     ["Shared by %s's own IPforEVER, %s."] = "Von %s selbst geteilt (über IPforEVER), %s.",
 

@@ -61,8 +61,10 @@ local ROSTER = {
     { name = "Jörg Weber",    first = "Jörg",   level = 20, class = "HUNTER",  guid = "Player-93-J",
       locale = "deDE" },   -- his game is set to German
     { name = "Chloe Martin",  first = "Chloe",  level = 22, class = "MAGE",    guid = "Player-93-C" },
-    { name = "Martuk Pierog", first = "Martuk", level = 15, class = "WARRIOR", guid = "Player-93-M",
+    { name = "Demonade Pierog", first = "Demonade", level = 15, class = "WARLOCK", guid = "Player-93-D",
       account = "Halsin Pierog" },   -- Halsin's alt: same account, so the same saved data
+    { name = "Martuk Pierog", first = "Martuk", level = 15, class = "WARRIOR", guid = "Player-93-M" },
+                                     -- the same surname, but someone else: not Halsin's alt
 }
 
 -- Another guild. Sacredo is Halsin's alt (the same account), but in that guild.
@@ -311,7 +313,7 @@ local anna   = NewGame(ROSTER[2])
 local ben    = NewGame(ROSTER[3])
 local joerg  = NewGame(ROSTER[4])
 local chloe  = NewGame(ROSTER[5])
-local martuk = NewGame(ROSTER[6])
+local demonade = NewGame(ROSTER[6])
 
 -- Halsin used a version before 0.7, where anyone could enter anyone's data.
 -- He entered Ben's Shadowfang Keep and Anna's Monday evening by hand.
@@ -407,14 +409,14 @@ for _, text in ipairs(joerg.Visible("Von ")) do print("   " .. text) end
 Check("Jörg's window is German: Anna shared it, hours ago",
     #joerg.Visible("Von Anna Smith selbst geteilt (über IPforEVER), vor "), 1)
 
-print("Evening 5: free times and dungeons. Halsin played his alt Martuk once before")
+print("Evening 5: free times and dungeons. Halsin played his alt Demonade once before")
 for _, game in ipairs({ halsin, anna, joerg, chloe }) do
     LogOut(game)
 end
 now = now + 3600
-LogIn(martuk)
+LogIn(demonade)
 Run(10)
-LogOut(martuk)
+LogOut(demonade)
 -- Anna typed in her own Wednesday evening with an older version, before it was shared,
 -- and her Friday 21-24, from when there were three time blocks a day.
 saved["Anna Smith"].players["Anna Smith"].slots["3:evening"] = true
@@ -426,8 +428,8 @@ ClickTime(halsin, 4, "evening")          -- Halsin: Thursday 18-21
 ClickDungeon(halsin, DEADMINES)          -- and he's done Deadmines: unticked
 Check("Halsin's own page says the guild sees it",
     #halsin.Visible("Guild members with IPforEVER see them."), 1)
-ShowTimes(halsin, "Martuk Pierog")
-ClickTime(halsin, 5, "evening")          -- and for his alt: Friday evening
+ShowTimes(halsin, "Demonade Pierog")
+ClickTime(halsin, 5, "evening")          -- and on his alt's page: Friday evening
 ShowTimes(ben, "Ben Jones")
 ClickTime(ben, 6, "evening")             -- Ben: Saturday 18-21
 ShowTimes(ben, "Anna Smith")
@@ -436,7 +438,15 @@ Check("Ben can't change Anna's week: only she can", Free(ben, "Anna Smith", "1:e
 Run(60)
 Check("Ben got Halsin's Thursday evening", Free(ben, "Halsin Pierog", "4:evening"), true)
 Check("Ben got that Halsin is done with Deadmines", Needs(ben, "Halsin Pierog", DEADMINES), false)
-Check("Ben got Martuk's Friday: Halsin may enter his alt's", Free(ben, "Martuk Pierog", "5:evening"), true)
+Check("Ben knows Demonade is Halsin's alt", ben.ns.Planner.MainOf(ben.ns.db.players, "Demonade Pierog"), "Halsin Pierog")
+Check("... but not Martuk, with the same surname", ben.ns.Planner.MainOf(ben.ns.db.players, "Martuk Pierog"), "Martuk Pierog")
+Check("The Friday Halsin clicked on Demonade's page is Halsin's: evenings belong to the person",
+    tostring(Free(ben, "Halsin Pierog", "5:evening")) .. " " .. tostring(Free(ben, "Demonade Pierog", "5:evening")), "true false")
+local thursday = ben.ns.Planner.FreePlayers(ben.ns.db.players, 4, "evening")
+Check("Everyone counts Halsin once on Thursday, not his alt too", table.concat(thursday, ","), "Halsin Pierog")
+ShowTimes(ben, nil)
+Check("Ben's player list has Demonade right under Halsin, indented",
+    ben.Visible("Halsin Pierog")[1] ~= nil and #ben.Visible("    Demonade Pierog") == 1, true)
 Check("Halsin got Ben's Saturday evening", Free(halsin, "Ben Jones", "6:evening"), true)
 ShowTimes(ben, "Halsin Pierog")
 for _, text in ipairs(ben.Visible("Shared by")) do print("   " .. text) end

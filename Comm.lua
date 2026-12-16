@@ -9,6 +9,7 @@
 
 local _, ns = ...
 local Sharing = ns.Sharing
+local Planner = ns.Planner
 local PREFIX = Sharing.PREFIX
 
 local SEND_EVERY = 2             -- seconds between two messages: the server allows only about ten in ten seconds
@@ -68,6 +69,38 @@ function ns.Entered(name, kind)
     end
 end
 
+-- Your characters are one person: they all name your main (Planner.Group),
+-- and their evenings are kept on it. Your main is ns.db.main, the same for
+-- your whole account; until you pick one, it's what the guild knew of you, or
+-- the character you're playing. Shares what changed.
+function ns.GroupYourCharacters()
+    local me = ns.OwnPlayerKey()
+    if not me then
+        return
+    end
+    local players = ns.db.players
+    local main = ns.db.main
+    if not (main and players[main] and players[main].inGuild ~= false and ns.IsYours(main)) then
+        main = Planner.MainOf(players, me)
+        if not ns.IsYours(main) then
+            main = me
+        end
+        ns.db.main = main
+    end
+    for _, change in ipairs(Planner.Group(players, ns.YourCharacters(), main)) do
+        ns.Entered(change.name, change.kind)
+    end
+end
+
+-- Makes one of your characters your main (the button on its page, UI.lua).
+function ns.SetMain(name)
+    if ns.IsYours(name) then
+        ns.db.main = name
+        ns.GroupYourCharacters()
+        ns.RefreshWindow()
+    end
+end
+
 -- Once per login, as soon as we know who you are in the guild: share
 -- yours, and ask the others what they know.
 function ns.StartSharing()
@@ -85,6 +118,8 @@ function ns.StartSharing()
     ns.AppointmentsChanged()
     -- Your free times in time blocks that are gone (TimesPage.lua).
     ns.TidyTimes()
+    -- Your characters as one person, with their evenings on your main.
+    ns.GroupYourCharacters()
     for _, kind in ipairs(Sharing.KIND_ORDER) do
         ns.ShareYours(kind, me, 5)
     end
