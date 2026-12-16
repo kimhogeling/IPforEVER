@@ -145,8 +145,8 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 
 - Remote: `origin` is GitHub, `git@github.com:kimhogeling/IPforEVER.git` (public). Branch `main`.
   Issues and releases are there too; use `gh`.
-- The project started on a GitLab server (remote `gitlab`), up to 0.8.0. Its history has another author
-  email, so never push to it.
+- The project started on a company GitLab server, up to 0.8.0; that project is deleted. Old clones of it
+  have a different history (another author email): don't push from them, clone again.
 - Stage files by name, not `git add -A`: editor folders and stray files must stay out.
 
 ## Releases
