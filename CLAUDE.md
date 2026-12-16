@@ -33,9 +33,8 @@ entries: the TOC, `Tests/run.lua`, and the test suites in `Main.lua` (`/ip test`
 
 1. **Tests first.** Write or change the test, see it fail, then change the code.
 2. `make check` must pass. It runs the three tests below and steps 3 and 4 in a Docker container, with
-   Lua 5.1 (the game's) and 5.4, and removes the container afterwards. There's no CI on GitLab (no runner for
-   this project), so this is the check before every push. Without Docker, `make test` and `make lint` do the
-   same with the Mac's Lua. The three tests, each must end with exit code 0:
+   Lua 5.1 (the game's) and 5.4, and removes the container afterwards. There's no CI, so this is the check
+   before every push. Without Docker, `make test` and `make lint` do the same with the Mac's Lua. The three tests, each must end with exit code 0:
    - `lua Tests/run.lua`: the unit tests and the translation checks.
    - `lua Tests/WindowTest.lua`: clicks through the window in English and German; fails on English left
      in the German window. A new screen or text needs a step or check there too.
@@ -139,12 +138,15 @@ See "How data sharing works" in the README, and keep it up to date when you chan
 
 ## Git
 
-- Remote: `ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git` (port 2222, not 22). Branch `main`.
+- Remote: `origin` is GitHub, `git@github.com:kimhogeling/IPforEVER.git` (public). Branch `main`.
+  Issues and releases are there too; use `gh`.
+- The project started on a GitLab server (remote `gitlab`), up to 0.8.0. Its history has another author
+  email, so never push to it.
 - Stage files by name, not `git add -A`: editor folders and stray files must stay out.
 
 ## Releases
 
-Colleagues install from a zip on GitLab's Releases page (see "Install" in the README).
+Colleagues install from a zip on GitHub's Releases page (see "Install" in the README).
 
 Write the release notes (what changed, how to install or update) in a file outside the repo, then:
 
@@ -155,5 +157,5 @@ make release VERSION=<version> NOTES=<notes file>
 It stops before changing anything unless you're on `main` with nothing uncommitted and the tag is new. Then
 it runs `make check`, sets `## Version` in `IPforEVER.toc`, commits, tags `v<version>`, pushes both, builds
 the zip from the tag (`make zip`: `git archive`, checked that every file the `.toc` loads is in it), and creates
-the GitLab release with `glab`. `.gitattributes` decides what the zip leaves out (`export-ignore`): a new file
+the GitHub release with `gh`. `.gitattributes` decides what the zip leaves out (`export-ignore`): a new file
 only for development needs a line there.

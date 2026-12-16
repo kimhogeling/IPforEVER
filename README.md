@@ -81,7 +81,8 @@ The details are in [How data sharing works](#how-data-sharing-works).
 
 ## Install
 
-1. On GitLab, open **Deploy → Releases** and download the newest `IPforEVER-<version>.zip`.
+1. Open the [Releases](https://github.com/kimhogeling/IPforEVER/releases) page and download
+   `IPforEVER-<version>.zip` from the newest release (under **Assets**).
 2. Unzip it. It holds one folder, **`IPforEVER`**. Put that folder into
    `World of Warcraft/_forever_/Interface/AddOns/`.
 3. Start the game. If the addon doesn't show up, check the **AddOns** button on the character selection screen.
@@ -95,7 +96,7 @@ in the addon's folder, so it stays.
 The release zip leaves out the developer files (the tests that run on your Mac, `CLAUDE.md`, the
 screenshots). To work on the addon, get the whole project instead, in one of two ways:
 
-- Download **Code → Download source code → zip** on GitLab. It unpacks as something like `ipforever-main`:
+- On [GitHub](https://github.com/kimhogeling/IPforEVER), click **Code → Download ZIP**. It unpacks as `IPforEVER-main`:
   rename the folder to exactly **`IPforEVER`**. The folder name must match the `.toc` file inside it
   (`IPforEVER.toc`), or the game ignores the addon.
 - Clone the project with git (see below).
@@ -104,7 +105,7 @@ With git (macOS):
 
 ```bash
 cd "/Applications/World of Warcraft/_forever_/Interface/AddOns"
-git clone ssh://git@gitlab.ipit.rocks:2222/interpersonal/ipforever.git IPforEVER
+git clone https://github.com/kimhogeling/IPforEVER.git IPforEVER
 ```
 
 To update, run `git pull` in that folder (or download the zip again), then restart the game. A `/reload`
@@ -156,7 +157,7 @@ Editor settings aren't shared through git (`.idea/` and `.vscode/` are ignored),
 
 ### Run the tests
 
-There's no CI on GitLab for this project: **run `make check` before every push.** From the addon folder:
+There's no CI for this project: **run `make check` before every push.** From the addon folder:
 
 ```bash
 make check

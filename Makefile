@@ -6,7 +6,7 @@
 #   make release VERSION=0.8.0 NOTES=notes.md
 #                                      everything in "Releases" (CLAUDE.md) in one go
 #
-# There's no CI on GitLab for this project: run `make check` before every push.
+# There's no CI for this project: run `make check` before every push.
 
 LUA   ?= lua
 LUAC  ?= luac
@@ -84,4 +84,4 @@ release: need-version
 	git tag v$(VERSION)
 	git push origin main v$(VERSION)
 	$(MAKE) zip VERSION=$(VERSION)
-	glab release create v$(VERSION) $(ZIP) --name "IPforEVER $(VERSION)" --notes-file "$(NOTES)"
+	gh release create v$(VERSION) $(ZIP) --title "IPforEVER $(VERSION)" --notes-file "$(NOTES)" --verify-tag
